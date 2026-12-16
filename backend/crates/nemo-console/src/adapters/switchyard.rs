@@ -1694,7 +1694,7 @@ impl SwitchyardAdapter {
         ConfigFileSpec {
             id: "routes".into(),
             label: "Switchyard routes".into(),
-            description: "Route table, upstream LLM clients and targets for switchyard-server. Mounted \
+            description: "Route table, upstream LLM clients and targets for switchyard-server 0.3.0. Mounted \
                           read-only into the container, so a change needs a recreate."
                 .into(),
             display_path: "inference/switchyard/routes.toml".into(),
