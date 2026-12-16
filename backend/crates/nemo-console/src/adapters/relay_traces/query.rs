@@ -400,7 +400,10 @@ pub fn session(snap: &Snapshot, key: &str) -> Option<Value> {
             .get(t.span_at as usize..(t.span_at + t.span_n) as usize)
             .unwrap_or_default();
         for &r in rows {
-            let Some(sp) = core.span(r).filter(|sp| sp.has(bit::IS_LLM)) else {
+            let Some(sp) = core
+                .span(r)
+                .filter(|sp| sp.has(bit::IS_LLM) && !core.inner(r))
+            else {
                 continue;
             };
             let Some(l) = core.llm_of(sp) else { continue };

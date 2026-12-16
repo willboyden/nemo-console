@@ -4,7 +4,7 @@
 //! of a step are read from the file when asked for, with a streaming JSON reader: a file is never held in memory,
 //! whatever its size.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
@@ -89,6 +89,7 @@ struct MetricsExtra {
 #[serde(default)]
 struct Ancestry {
     function_id: Name,
+    function_name: Name,
     parent_id: Name,
 }
 
@@ -117,6 +118,16 @@ struct StepLite {
     extra: Opt<StepExtra>,
 }
 
+/// Switchyard's own LLM scope (plugin 0.4, Relay 1.0). Relay writes a second pair of steps for it next to the steps of
+/// the gateway call it is a part of; those are neither counted nor listed.
+const INNER_CALL: &str = "libsy.client_call";
+
+/// A step of [`INNER_CALL`], kept until all steps are read: the gateway call it belongs to may come after it.
+struct Held {
+    parent: Option<u128>,
+    step: StepLite,
+}
+
 /// All steps folded into totals, one at a time.
 #[derive(Default)]
 struct StepFold {
@@ -128,6 +139,54 @@ struct StepFold {
     completion: i64,
     cached: i64,
     links: Vec<u128>,
+    /// Steps left out because they repeat the gateway call above them, and their tokens.
+    inner: u32,
+    inner_prompt: i64,
+    inner_completion: i64,
+    inner_cached: i64,
+}
+
+impl StepFold {
+    fn count(&mut self, s: &StepLite) {
+        self.steps = self.steps.saturating_add(1);
+        self.tool_calls = self.tool_calls.saturating_add(s.tool_calls.0.unwrap_or(0));
+        if let Some(ts) = s.timestamp.0 {
+            if self.first_us == NO_TS || ts < self.first_us {
+                self.first_us = ts;
+            }
+            if self.last_us == NO_TS || ts > self.last_us {
+                self.last_us = ts;
+            }
+        }
+        let (p, c, k) = s.tokens();
+        add(&mut self.prompt, p);
+        add(&mut self.completion, c);
+        add(&mut self.cached, k);
+    }
+
+    fn leave_out(&mut self, s: &StepLite) {
+        self.inner = self.inner.saturating_add(1);
+        let (p, c, k) = s.tokens();
+        add(&mut self.inner_prompt, p);
+        add(&mut self.inner_completion, c);
+        add(&mut self.inner_cached, k);
+    }
+}
+
+impl StepLite {
+    /// Prompt, completion and cached tokens.
+    fn tokens(&self) -> (Option<i64>, Option<i64>, Option<i64>) {
+        let Some(m) = self.metrics.get() else {
+            return (None, None, None);
+        };
+        (
+            m.prompt_tokens.0,
+            m.completion_tokens.0,
+            m.cached_tokens
+                .0
+                .or(m.extra.get().and_then(|e| e.cached_tokens.0)),
+        )
+    }
 }
 
 fn add(sum: &mut i64, v: Option<i64>) {
@@ -153,29 +212,18 @@ impl<'de> Deserialize<'de> for StepFold {
                     cached: -1,
                     ..StepFold::default()
                 };
+                let mut held: Vec<Held> = Vec::new();
+                let mut outer: HashSet<u128> = HashSet::new();
                 while let Some(s) = a.next_element::<Opt<StepLite>>()? {
-                    f.steps = f.steps.saturating_add(1);
-                    let Some(s) = s.0 else { continue };
-                    f.tool_calls = f.tool_calls.saturating_add(s.tool_calls.0.unwrap_or(0));
-                    if let Some(ts) = s.timestamp.0 {
-                        if f.first_us == NO_TS || ts < f.first_us {
-                            f.first_us = ts;
-                        }
-                        if f.last_us == NO_TS || ts > f.last_us {
-                            f.last_us = ts;
-                        }
-                    }
-                    if let Some(m) = s.metrics.get() {
-                        add(&mut f.prompt, m.prompt_tokens.0);
-                        add(&mut f.completion, m.completion_tokens.0);
-                        add(
-                            &mut f.cached,
-                            m.cached_tokens
-                                .0
-                                .or(m.extra.get().and_then(|e| e.cached_tokens.0)),
-                        );
-                    }
-                    if let Some(an) = s.extra.get().and_then(|e| e.ancestry.get()) {
+                    let Some(s) = s.0 else {
+                        f.steps = f.steps.saturating_add(1);
+                        continue;
+                    };
+                    let ancestry = s.extra.get().and_then(|e| e.ancestry.get());
+                    let uuid = |n: &Name| n.0.as_deref().and_then(parse_uuid);
+                    let is_inner =
+                        ancestry.is_some_and(|a| a.function_name.0.as_deref() == Some(INNER_CALL));
+                    if let Some(an) = ancestry {
                         for id in [&an.function_id, &an.parent_id] {
                             if let Some(u) = id.0.as_deref().and_then(parse_uuid)
                                 && f.links.len() < MAX_LINKS
@@ -184,6 +232,20 @@ impl<'de> Deserialize<'de> for StepFold {
                                 f.links.push(u);
                             }
                         }
+                    }
+                    if is_inner {
+                        let parent = ancestry.and_then(|a| uuid(&a.parent_id));
+                        held.push(Held { parent, step: s });
+                        continue;
+                    }
+                    outer.extend(ancestry.and_then(|a| uuid(&a.function_id)));
+                    f.count(&s);
+                }
+                for h in &held {
+                    if h.parent.is_some_and(|p| outer.contains(&p)) {
+                        f.leave_out(&h.step);
+                    } else {
+                        f.count(&h.step); // no gateway call above it: the step stands for itself
                     }
                 }
                 Ok(f)
@@ -228,6 +290,8 @@ pub struct Traj {
     pub last_us: i64,
     /// Span ids its steps name (`extra.ancestry`): how a trajectory finds its trace.
     pub links: Vec<u128>,
+    /// It has steps that repeat the gateway call above them ([`INNER_CALL`]): `steps` leaves them out.
+    inner: bool,
     dev: u64,
     ino: u64,
     mtime_ns: i128,
@@ -437,7 +501,13 @@ fn summarise(f: &Listed, max_bytes: u64) -> Result<Traj, bool> {
         })
         .ok_or(false)?;
     let fin = doc.final_metrics.get();
-    let pick = |total: Option<i64>, sum: i64| total.filter(|v| *v >= 0).unwrap_or(sum);
+    // Relay's own totals count a repeated step too
+    let pick = |total: Option<i64>, sum: i64, inner: i64| {
+        total
+            .filter(|v| *v >= 0)
+            .map_or(sum, |v| v.saturating_sub(inner.max(0)).max(0))
+    };
+    let folded = &doc.steps;
     let agent = doc.agent.0.unwrap_or_default();
     Ok(Traj {
         id,
@@ -452,14 +522,24 @@ fn summarise(f: &Listed, max_bytes: u64) -> Result<Traj, bool> {
         session_id: doc.session_id.0,
         steps: doc.steps.steps,
         tool_calls: doc.steps.tool_calls,
-        prompt_tokens: pick(fin.and_then(|m| m.total_prompt_tokens.0), doc.steps.prompt),
+        prompt_tokens: pick(
+            fin.and_then(|m| m.total_prompt_tokens.0),
+            folded.prompt,
+            folded.inner_prompt,
+        ),
         completion_tokens: pick(
             fin.and_then(|m| m.total_completion_tokens.0),
-            doc.steps.completion,
+            folded.completion,
+            folded.inner_completion,
         ),
-        cached_tokens: pick(fin.and_then(|m| m.total_cached_tokens.0), doc.steps.cached),
+        cached_tokens: pick(
+            fin.and_then(|m| m.total_cached_tokens.0),
+            folded.cached,
+            folded.inner_cached,
+        ),
         first_us: doc.steps.first_us,
         last_us: doc.steps.last_us,
+        inner: folded.inner > 0,
         links: doc.steps.links,
         dev: opened.dev,
         ino: opened.ino,
@@ -807,11 +887,41 @@ fn message_chars(n: Option<&Node>) -> u64 {
     }
 }
 
-/// `{steps: TrajectoryStep[] (<= 2000), truncated}` of one trajectory file.
+/// The span id a step names (`extra.ancestry.<key>`).
+fn step_span(s: &Node, key: &str) -> Option<u128> {
+    s.get("extra")?
+        .get("ancestry")?
+        .get(key)
+        .and_then(Node::short)
+        .and_then(parse_uuid)
+}
+
+fn is_inner_step(s: &Node) -> bool {
+    s.get("extra")
+        .and_then(|e| e.get("ancestry"))
+        .and_then(|a| a.get("function_name"))
+        .and_then(Node::short)
+        == Some(INNER_CALL)
+}
+
+/// `{steps: TrajectoryStep[] (<= 2000), truncated}` of one trajectory file, without the steps that repeat the gateway
+/// call above them.
 pub fn steps(dir: &Path, t: &Traj, max_bytes: u64) -> Result<(Vec<Value>, bool), ReadError> {
     let mut out = Vec::new();
     let mut more = false;
+    let mut outer: HashSet<u128> = HashSet::new();
+    if t.inner {
+        walk_steps(dir, t, max_bytes, &mut |s| {
+            if !is_inner_step(&s) {
+                outer.extend(step_span(&s, "function_id"));
+            }
+            true
+        })?;
+    }
     walk_steps(dir, t, max_bytes, &mut |s| {
+        if is_inner_step(&s) && step_span(&s, "parent_id").is_some_and(|p| outer.contains(&p)) {
+            return true;
+        }
         if out.len() >= MAX_STEPS {
             more = true;
             return false;

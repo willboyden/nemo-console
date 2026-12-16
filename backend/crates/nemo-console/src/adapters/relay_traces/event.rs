@@ -105,6 +105,9 @@ pub struct Meta<'a> {
     pub error_type: Tok<'a>,
     #[serde(borrow, rename = "nemo_relay.log.severity")]
     pub severity: Tok<'a>,
+    /// The model a Switchyard call went to (the `libsy.*` scopes of plugin 0.4).
+    #[serde(borrow)]
+    pub selected_model: Tok<'a>,
     pub turn_index: Int,
     #[serde(rename = "http.response.status_code")]
     pub http_status: Int,
@@ -210,6 +213,8 @@ pub struct PromptDetails {
     pub cached_tokens: Int,
     pub created_cache_tokens: Int,
     pub cache_creation_tokens: Int,
+    /// The spelling of Relay 1.0.
+    pub cache_write_tokens: Int,
 }
 
 #[derive(Deserialize, Default, Debug, Clone, Copy)]
@@ -254,7 +259,11 @@ impl Usage {
             .or(nn(self.cache_read_input_tokens))
             .or(nn(self.cache_read_tokens));
         let cache_write = details
-            .and_then(|d| nn(d.created_cache_tokens).or(nn(d.cache_creation_tokens)))
+            .and_then(|d| {
+                nn(d.created_cache_tokens)
+                    .or(nn(d.cache_creation_tokens))
+                    .or(nn(d.cache_write_tokens))
+            })
             .or(nn(self.cache_creation_input_tokens))
             .or(nn(self.cache_write_tokens));
         let (input, output) = if self.input_tokens.0.is_some() || self.output_tokens.0.is_some() {
@@ -350,7 +359,8 @@ pub struct Data<'a> {
     pub upstream_status: Int,
     pub chunk_index: Int,
     pub fallback_used: Flag,
-    pub evidence: Opt<Evidence>,
+    #[serde(borrow)]
+    pub evidence: Opt<Evidence<'a>>,
     #[serde(borrow)]
     pub measurements: Seq<Meas<'a>, 8>,
     // tool results
@@ -358,11 +368,19 @@ pub struct Data<'a> {
     pub is_error: Flag,
 }
 
-#[derive(Deserialize, Default, Debug, Clone, Copy)]
+/// Why a route was decided the way it was. An LLM judge gives `score` and `threshold` (how likely the small model
+/// solves it); a decision model (plugin 0.4) gives `capable_score`, `capable_threshold` and its `verdict`.
+#[derive(Deserialize, Default, Debug)]
 #[serde(default)]
-pub struct Evidence {
+pub struct Evidence<'a> {
     pub score: Num,
     pub threshold: Num,
+    pub capable_score: Num,
+    pub capable_threshold: Num,
+    #[serde(borrow)]
+    pub verdict: Tok<'a>,
+    #[serde(borrow)]
+    pub source: Tok<'a>,
 }
 
 #[derive(Deserialize, Default, Debug)]
@@ -582,7 +600,9 @@ impl<'a> RawEvent<'a> {
             model: profile
                 .and_then(|p| p.model_name.as_str())
                 .or(ann.and_then(|a| a.model.as_str()))
-                .or(body.and_then(|b| b.model.as_str())),
+                .or(body.and_then(|b| b.model.as_str()))
+                // a Switchyard call scope names its model in the metadata only
+                .or(self.metadata.get().and_then(|m| m.selected_model.as_str())),
             stream: body
                 .and_then(|b| b.stream.0)
                 .or(ann.and_then(|a| a.stream.0)),

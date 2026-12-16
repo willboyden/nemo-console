@@ -144,6 +144,12 @@ impl Core {
         }
     }
 
+    /// The span is a part of the LLM call above it: shown, not counted.
+    #[must_use]
+    pub fn inner(&self, row: u32) -> bool {
+        self.d.inner.get(row as usize).copied().unwrap_or(false)
+    }
+
     /// The row of the live span with this id.
     #[must_use]
     pub fn span_row(&self, id: Id) -> Option<u32> {
