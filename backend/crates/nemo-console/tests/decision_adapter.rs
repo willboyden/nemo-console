@@ -385,7 +385,7 @@ async fn status_tells_stopped_loading_up_and_not_installed_apart() {
     let down = st(STOPPED).await;
     assert_eq!(
         (down.health, down.problems[0].code.as_str()),
-        (Health::Down, "decision.stopped")
+        (Health::Off, "decision.stopped")
     );
     let loading = st(
         r#"{"engine":"running","gateway":"running","weights":true,"image":true,"healthy":false}"#,
@@ -398,6 +398,13 @@ async fn status_tells_stopped_loading_up_and_not_installed_apart() {
     let bare = st(r#"{"engine":"absent","weights":false,"image":false}"#).await;
     let codes: Vec<&str> = bare.problems.iter().map(|p| p.code.as_str()).collect();
     assert_eq!(codes, ["decision.no_weights", "decision.no_image"]);
+    assert_eq!(bare.health, Health::Down, "cannot start: not merely off");
+    let crashed =
+        st(r#"{"engine":"exited","gateway":"running","weights":true,"image":true}"#).await;
+    assert_eq!(
+        (crashed.health, crashed.problems[0].code.as_str()),
+        (Health::Down, "decision.exited")
+    );
     let none = adapter(&FakeRunner::new(), CLOSED, tmp.path())
         .status()
         .await

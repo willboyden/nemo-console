@@ -260,11 +260,11 @@ async fn without_the_launcher_the_system_is_down_with_the_link_as_fix() {
 }
 
 #[tokio::test]
-async fn stopped_everywhere_is_down_and_says_what_to_do_next() {
+async fn stopped_everywhere_is_off_and_says_what_to_do_next() {
     let e = Env::new();
     let a = e.make(runner(&all_stopped(&[], &[])), &[]);
     let st = a.status().await.unwrap();
-    assert_eq!(st.health, Health::Down);
+    assert_eq!(st.health, Health::Off);
     assert_eq!(codes(&st), ["flare.stopped"]);
     assert_eq!(
         st.problems[0].fix.as_deref(),
@@ -378,6 +378,7 @@ async fn a_running_container_without_health_is_degraded_and_points_at_the_log() 
     );
     let st = e.make(runner(&s), &[]).status().await.unwrap();
     assert!(codes(&st).contains(&"flare.spark-b.exited".to_owned()));
+    assert_ne!(st.health, Health::Off, "a crashed container is not off");
 }
 
 #[tokio::test]
@@ -789,7 +790,7 @@ async fn the_status_check_is_single_flight_and_never_blocks_a_poll_on_a_stale_re
         })
         .collect();
     for p in polls {
-        assert_eq!(p.await.unwrap().health, Health::Down);
+        assert_eq!(p.await.unwrap().health, Health::Off);
     }
     assert_eq!(r.count(&[L, "status-json"]), 1);
     // a stale report is answered at once while one refresh runs behind it

@@ -71,6 +71,9 @@ implemented / verified-live / unverified defined in the README.
 
 ### Fixed
 
+- **Stopped on purpose is `off`, not `down`, for Nemotron Decision and Flare too**, as it is for Dynamo: both run on
+  demand, so a lane nobody started no longer shows red or degrades `/health`. A crashed container, a failed start,
+  missing weights or a missing launcher is still `down`.
 - **Relay's trust display reads exceptions.** A `[plugins.policy.overrides."id"]` or `[[plugins.policy.rules]]` entry
   that asks for less than `signature_required` is reported like a weak default; before, only the default was read. One
   that only approves an artifact (`artifact_sha256`, Relay 1.0) is fine. `plugins.toml` stays read-only.

@@ -656,6 +656,9 @@ impl SystemAdapter for DecisionAdapter {
             (Health::Degraded, format!("starting on the {} card", s.card))
         } else if p.ran && l.engine == "running" {
             (Health::Degraded, "loading".to_owned())
+        } else if p.ran && problems.iter().all(|x| x.severity == Severity::Info) {
+            // started on demand, and nothing is wrong: stopped on purpose, not broken
+            (Health::Off, "not running (started on demand)".to_owned())
         } else if p.ran {
             (Health::Down, "not running".to_owned())
         } else {
