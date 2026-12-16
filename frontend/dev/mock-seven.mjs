@@ -107,8 +107,8 @@ export function sevenStatus(id, now, flags = {}) {
         {
           severity: 'warn',
           code: 'aiperf.engine.shared',
-          message: 'The default target alias shares the Workstation card with another engine; a profile run will also slow chat users. (mock)',
-          fix: 'scripts/use-model.sh status',
+          message: 'The default target alias shares the second card with another engine; a profile run will also slow chat users. (mock)',
+          fix: 'scripts/start-engine.sh status',
         },
       ],
       checked_at,
@@ -118,14 +118,14 @@ export function sevenStatus(id, now, flags = {}) {
       system: id,
       health: 'up',
       version: '0.21.0-mock',
-      summary: 'Serving 1 rail config (lab-input-output) on 127.0.0.1:8806, no egress',
+      summary: 'Serving 1 rail config (demo-input-output) on 127.0.0.1:8806, no egress',
       endpoints: [
         { name: 'server', url: 'http://127.0.0.1:8806', role: 'api', auth: 'bearer' },
         { name: 'health', url: 'http://127.0.0.1:8806/v1/rails/configs', role: 'health', auth: 'none' },
       ],
       components: [
-        { kind: 'container', name: 'ai-lab-guardrails', state: 'running', image: 'ai-lab/nemo-guardrails:0.21.0-mock', detail: 'healthy, up 2 d' },
-        { kind: 'http', name: 'rails configs', state: 'running', detail: 'lab-input-output loaded' },
+        { kind: 'container', name: 'demo-guardrails', state: 'running', image: 'demo/nemo-guardrails:0.21.0-mock', detail: 'healthy, up 2 d' },
+        { kind: 'http', name: 'rails configs', state: 'running', detail: 'demo-input-output loaded' },
         { kind: 'http', name: 'router http://127.0.0.1:4000', state: 'running', detail: '200 (self-check model alias)' },
       ],
       problems: [],
@@ -136,7 +136,7 @@ export function sevenStatus(id, now, flags = {}) {
       system: id,
       health: 'up',
       version: '0.47.0-mock',
-      summary: '3 recipes · last job: reap-glm53 (reap · succeeded · 47.0 min · 71.4 GiB · 31.2% of the base) (mock)',
+      summary: '3 recipes · last job: reap-example (reap · succeeded · 47.0 min · 71.4 GiB · 31.2% of the base) (mock)',
       endpoints: [],
       components: [
         { kind: 'process', name: 'modelopt-local', state: 'running', detail: 'Model Optimizer 0.47.0-mock (offline: the model store is a read-only mount, no egress)' },
@@ -164,7 +164,7 @@ export function sevenStatus(id, now, flags = {}) {
           name: 'flare-local',
           state: 'running',
           image: null,
-          detail: 'the lab launcher (inference/flare/flare.sh): checks the GPUs, starts and stops Flare, reaches remote hosts over ssh',
+          detail: 'the launcher (inference/flare/flare.sh): checks the GPUs, starts and stops Flare, reaches remote hosts over ssh',
         },
         ...flareComponents(mode),
       ],
@@ -177,16 +177,16 @@ export function sevenStatus(id, now, flags = {}) {
       system: id,
       health: 'up',
       version: '0.7.0',
-      summary: 'image built · key [set] · broker stopped · network internal · last smoke: glm-5.3-flash-fp4-local · succeeded · 5 rollouts · mean reward 0.80 · pass@1 80% · 2.4 min (mock)',
+      summary: 'image built · key [set] · broker stopped · network internal · last smoke: large-model · succeeded · 5 rollouts · mean reward 0.80 · pass@1 80% · 2.4 min (mock)',
       endpoints: [],
       components: [
         {
           kind: 'process',
           name: 'gym-local',
           state: 'running',
-          image: 'lab/nemo-gym:0.7.0',
+          image: 'demo/nemo-gym:0.7.0',
           detail:
-            'the lab wrapper (NeMo Gym 0.7.0, pinned commit); runs each Gym command in a client container (lab/nemo-gym:0.7.0 built) on the internal network ai-lab-nemo-gym (network internal) (mock)',
+            'the wrapper (NeMo Gym 0.7.0, pinned commit); runs each Gym command in a client container (demo/nemo-gym:0.7.0 built) on the internal network demo-nemo-gym (network internal) (mock)',
         },
         {
           kind: 'container',
@@ -228,14 +228,14 @@ export function sevenMetrics(id, ts, wob, flags = {}) {
   const P = (key, value, unit = '', labels = {}) => ({ key, value, unit, labels });
   // This host has two cards; /__dev/seven?dcgm_gpus=6 adds more label variants so the series picker (more than 4 lines) can be seen.
   const gpus = [
-    ['0', 'NVIDIA RTX PRO 6000 Blackwell Max-Q'],
-    ['1', 'NVIDIA RTX PRO 6000 Blackwell Workstation'],
-    ['2', 'NVIDIA GeForce RTX 5090'],
-    ['3', 'NVIDIA GB10'],
-    ['4', 'NVIDIA GB10'],
-    ['5', 'NVIDIA GB10'],
-    ['6', 'NVIDIA GB10'],
-    ['7', 'NVIDIA RTX PRO 6000 Blackwell'],
+    ['0', 'NVIDIA Example GPU A'],
+    ['1', 'NVIDIA Example GPU B'],
+    ['2', 'NVIDIA Example GPU C'],
+    ['3', 'NVIDIA Example GPU D'],
+    ['4', 'NVIDIA Example GPU D'],
+    ['5', 'NVIDIA Example GPU D'],
+    ['6', 'NVIDIA Example GPU D'],
+    ['7', 'NVIDIA Example GPU E'],
   ].slice(0, Math.min(8, Math.max(2, flags.dcgmGpus || 2)));
   if (id === 'skillevaluator') return [P('se.skills', 66), P('se.runs', 12), P('se.last_quality_score', 87.5), P('se.last_judge_score', 82.0), P('se.last_skill_lift', 0.125), P('se.live_running', 0)];
   if (id === 'openshell')
@@ -322,10 +322,10 @@ export function sevenMetrics(id, ts, wob, flags = {}) {
     P('ev.live_running', 0),
     P('ev.runs_by_verdict', 3, '1', { verdict: 'succeeded' }),
     P('ev.runs_by_verdict', 1, '1', { verdict: 'failed' }),
-    P('ev.score', 0.87, 'ratio', { bench: 'gsm8k', model: 'qwen3.8-flash-next' }),
-    P('ev.score', 0.74, 'ratio', { bench: 'gsm8k', model: 'nemotron-lightning' }),
-    P('ev.score', 0.61, 'ratio', { bench: 'ifeval', model: 'qwen3.8-flash-next' }),
-    P('ev.score', 0.58, 'ratio', { bench: 'ifeval', model: 'nemotron-lightning' }),
+    P('ev.score', 0.87, 'ratio', { bench: 'gsm8k', model: 'mid-model' }),
+    P('ev.score', 0.74, 'ratio', { bench: 'gsm8k', model: 'small-model' }),
+    P('ev.score', 0.61, 'ratio', { bench: 'ifeval', model: 'mid-model' }),
+    P('ev.score', 0.58, 'ratio', { bench: 'ifeval', model: 'small-model' }),
   ];
 }
 // Plausible per-key history so every chart has a shape. Returns undefined for keys it does not know.
@@ -367,7 +367,7 @@ version: 1
 profiles:
   chat-short:
     description: 200 short chats at concurrency 8 - the everyday load
-    model: qwen3.8-flash-next
+    model: mid-model
     endpoint_type: chat
     streaming: true
     concurrency: 8        # requests kept in flight
@@ -377,7 +377,7 @@ profiles:
     warmup_requests: 2
   chat-long:
     description: long prompts, 60 requests at concurrency 4
-    model: qwen3.8-flash-next
+    model: mid-model
     endpoint_type: chat
     streaming: true
     concurrency: 4
@@ -385,9 +385,9 @@ profiles:
     isl: 8192
     osl: 256
     timeout_s: 300
-  lightning-burst:
-    description: a burst of 400 small requests at concurrency 16 on Lightning
-    model: nemotron-lightning
+  small-burst:
+    description: a burst of 400 small requests at concurrency 16 on the small model
+    model: small-model
     endpoint_type: chat
     streaming: true
     concurrency: 16
@@ -399,7 +399,7 @@ const GR_CONFIG = `# Rails config lab_default (mock copy of security/nemo-guardr
 models:
   - type: main
     engine: openai
-    model: nemotron-lightning
+    model: small-model
     parameters:
       base_url: http://litellm:4000/v1
       api_key_env: GUARDRAILS_ROUTER_KEY   # an env NAME, never a value
@@ -426,14 +426,14 @@ version: 1
 suites:
   smoke:
     description: 50 GSM8K problems - proves the whole path in seconds
-    model: qwen3.8-flash-next
+    model: mid-model
     benchmarks:
       - bench: gsm8k
         max_problems: 50
         max_tokens: 1024
   quick:
     description: GSM8K + MMLU, 200 each
-    model: qwen3.8-flash-next
+    model: mid-model
     benchmarks:
       - bench: gsm8k
         max_problems: 200
@@ -441,7 +441,7 @@ suites:
         max_problems: 200
   full:
     description: three benchmarks at 500 problems, twice each
-    model: qwen3.8-flash-next
+    model: mid-model
     benchmarks:
       - bench: gsm8k
         max_problems: 500
@@ -458,7 +458,7 @@ version = 1
 
 [openshell.gateway]
 compute_drivers = ["docker"]
-host_gateway_ip = "172.16.0.2"
+host_gateway_ip = "192.0.2.2"
 
 [openshell.drivers.docker]
 network_name = "openshell-docker"
@@ -477,12 +477,12 @@ filesystem_policy:
 network_policies:
   lab_router:
     endpoints:
-      - host: 172.16.0.5
+      - host: 192.0.2.5
         port: 4000
         protocol: rest
         enforcement: enforce
         allowed_ips:
-          - 172.16.0.5/32
+          - 192.0.2.5/32
         rules:
           - allow:
               method: "*"
@@ -491,8 +491,8 @@ network_policies:
       - path: /usr/local/bin/python3.13
 `;
 const OS_PROVIDER = `# OpenShell provider profile (mock copy). Read-only in the console.
-id: lab-litellm-dd
-display_name: Lab LiteLLM Router (Data Designer)
+id: demo-litellm-dd
+display_name: Demo LiteLLM Router (Data Designer)
 category: inference
 inference_capable: true
 credentials:
@@ -501,7 +501,7 @@ credentials:
     required: true
     header_name: authorization
 endpoints:
-  - host: 172.16.0.5
+  - host: 192.0.2.5
     port: 4000
     path: /v1/**
     protocol: rest
@@ -510,16 +510,16 @@ binaries:
   - /usr/local/bin/python3.13
 `;
 const OS_COMPOSE = `# OpenShell gateway compose (mock copy). Read-only in the console.
-name: ai-lab-dd
+name: demo-dd
 services:
   gateway:
     image: ghcr.io/nvidia/openshell/gateway:0.0.77-mock
-    container_name: ai-lab-dd-openshell
+    container_name: demo-dd-openshell
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     networks:
       openshell-docker:
-        ipv4_address: 172.16.0.2
+        ipv4_address: 192.0.2.2
     environment:
       OPENSHELL_COMPUTE_DRIVER: docker
       OPENSHELL_ENABLE_MTLS_AUTH: "true"
@@ -533,31 +533,31 @@ const OS_WHY = 'A web console must never loosen a sandbox trust policy (ADR 0007
 const MO_RECIPES = `# Model Optimizer compression recipes (mock copy of clients/modelopt/recipes.yaml)
 version: 1
 recipes:
-  reap-glm53:
-    description: "REAP expert pruning (25%) of the GLM-5.3-Flash checkpoint"
+  reap-example:
+    description: "REAP expert pruning (25%) of the Example-Large checkpoint"
     method: reap
-    base_model: zai-org/GLM-5.3-Flash
+    base_model: example-org/Example-Large
     sparsity: 0.25
-    output: /runs/reap-glm53
-  quantize-glm53-nvfp4:
-    description: "NVFP4 quantization of the GLM-5.3-Flash checkpoint"
+    output: /runs/reap-example
+  quantize-example-nvfp4:
+    description: "NVFP4 quantization of the Example-Large checkpoint"
     method: quantize
-    base_model: zai-org/GLM-5.3-Flash
+    base_model: example-org/Example-Large
     preset: NVFP4
-    output: /runs/quantize-glm53-nvfp4
-  minitron-qwen38:
-    description: "Minitron layer pruning of the Qwen3.8 checkpoint"
+    output: /runs/quantize-example-nvfp4
+  minitron-example:
+    description: "Minitron layer pruning of the Example checkpoint"
     method: minitron
-    base_model: Qwen/Qwen3.8-27B
+    base_model: example-org/Example-27B
     config: minitron.yaml
-    output: /runs/minitron-qwen38
+    output: /runs/minitron-example
 `;
 const ed = (o) => ({ authoritative: true, validators: [], apply_effect: '', ...o });
 const GR_VAL = ['guardrails-local validate (loads the candidate in a --network none container)'];
 const GR_EFFECT = 'Writes the file, restarts the guardrails server and checks that the config is served; rolled back if it is not.';
 export const SEVEN_SPECS = {
   decision: DECISION_SPECS,
-  gym: [], // no editable file: the Gym environment config belongs to the lab wrapper
+  gym: [], // no editable file: the Gym environment config belongs to the wrapper
   flare: [
     ['compose', 'docker-compose.yml', 'yaml', 'The local serving container: image, ports, mounts, the `flare run` command line.'],
     ['compose-tp1', 'docker-compose.tp1.yml', 'yaml', 'The local tp1 override: one GPU.'],
@@ -643,20 +643,20 @@ export const SEVEN_SPECS = {
   ],
   guardrails: [
     ed({
-      id: 'lab-input-output--config.yml',
-      label: 'lab-input-output / config.yml',
-      description: 'Models and rail flows for the lab-input-output rails config.',
-      display_path: 'security/nemo-guardrails/config/lab-input-output/config.yml',
+      id: 'demo-input-output--config.yml',
+      label: 'demo-input-output / config.yml',
+      description: 'Models and rail flows for the demo-input-output rails config.',
+      display_path: 'security/nemo-guardrails/config/demo-input-output/config.yml',
       format: 'yaml',
       editable: true,
       validators: GR_VAL,
       apply_effect: GR_EFFECT,
     }),
     ed({
-      id: 'lab-input-output--prompts.yml',
-      label: 'lab-input-output / prompts.yml',
+      id: 'demo-input-output--prompts.yml',
+      label: 'demo-input-output / prompts.yml',
       description: 'Self-check prompt templates used by the rails.',
-      display_path: 'security/nemo-guardrails/config/lab-input-output/prompts.yml',
+      display_path: 'security/nemo-guardrails/config/demo-input-output/prompts.yml',
       format: 'yaml',
       editable: true,
       validators: GR_VAL,
@@ -689,15 +689,15 @@ export const SEVEN_SPECS = {
   ],
 };
 const FLARE_COMPOSE = `# NVIDIA Flare serving container (mock copy, trimmed from the lab's inference/flare/docker-compose.yml). Read-only in the console.
-name: ai-lab-flare
+name: demo-flare
 services:
   flare:
-    image: lab/flare:902c88e
-    container_name: ai-lab-flare
+    image: demo/flare:902c88e
+    container_name: demo-flare
     init: false
     user: "0:0"
     networks:
-      ai-lab:
+      demo:
         aliases: [flare]
     ports:
       - "127.0.0.1:8035:8000"
@@ -725,7 +725,7 @@ services:
       - --port
       - "8000"
 networks:
-  ai-lab:
+  demo:
     external: true
 `;
 const FLARE_TP = (ids) => `# Flare GPU override (mock copy). Read-only in the console.
@@ -758,8 +758,8 @@ export const SEVEN_FILES = {
   'openshell/compose': OS_COMPOSE,
   'dcgm/counters': DCGM_COUNTERS,
   'aiperf/profiles': AIPERF_PROFILES,
-  'guardrails/lab-input-output--config.yml': GR_CONFIG,
-  'guardrails/lab-input-output--prompts.yml': GR_PROMPTS,
+  'guardrails/demo-input-output--config.yml': GR_CONFIG,
+  'guardrails/demo-input-output--prompts.yml': GR_PROMPTS,
   'evaluator/suites.yaml': EV_SUITES,
   'modelopt/recipes': MO_RECIPES,
 };
@@ -785,7 +785,8 @@ export function sevenValidate(system, file, content) {
   if (system === 'evaluator' && !/^suites:/m.test(content)) diags.push({ severity: 'error', message: 'top-level "suites:" is required', line: 1 });
   if (system === 'modelopt' && !/^recipes:/m.test(content)) diags.push({ severity: 'error', message: 'top-level "recipes:" is required', line: 1 });
   if (system === 'modelopt' && !/^version: 1$/m.test(content)) diags.push({ severity: 'error', message: "'version' must be 1", line: 1 });
-  if (system === 'guardrails' && file === 'lab-input-output--config.yml' && !/^models:/m.test(content)) diags.push({ severity: 'error', message: 'a rails config needs a "models:" section', line: 1 });
+  if (system === 'guardrails' && file === 'demo-input-output--config.yml' && !/^models:/m.test(content))
+    diags.push({ severity: 'error', message: 'a rails config needs a "models:" section', line: 1 });
   return {
     ok: !diags.some((d) => d.severity === 'error'),
     validator: spec.validators[0],
@@ -802,13 +803,13 @@ const LINES = P('lines', 'Lines', 'int', { default: 100, min: 1, max: 1000, help
 const GPU = P('gpu', 'GPU index', 'int', { default: 0, min: 0, max: 7, help: 'Each card is diagnosed on its own: DCGM refuses a mixed-model group.' });
 const RUN = P('run_id', 'Run', 'string', { help: 'A run id; empty = the newest run.' });
 const TARGET = P('target', 'Target', 'enum', {
-  choices: ['local', 'gpu-box', 'spark-a', 'spark-b', 'spark-c', 'spark-d', 'spark-all'],
+  choices: ['local', 'gpu-box', 'node-a', 'node-b', 'node-c', 'node-d', 'node-all'],
   default: 'local',
   help: 'Where Flare runs, as the launcher defines it: each target has a chip (sm120 takes gb202 packages, sm121 gb10) and the tensor-parallel sizes it can run.',
 });
 const PKG = P('package', 'Package', 'enum', {
-  choices: ['glm53-gb10-tp4.safetensors', 'qwen38-gb202-tp2.safetensors'],
-  default: 'glm53-gb10-tp4.safetensors',
+  choices: ['example-large-gb10-tp4.safetensors', 'example-gb202-tp2.safetensors'],
+  default: 'example-large-gb10-tp4.safetensors',
   help: "A prepared package file of the target's GPU family.",
 });
 const MODE = P('mode', 'Tensor-parallel size', 'enum', { choices: ['auto', 'tp1', 'tp2', 'tp4'], default: 'auto', help: 'Must match how the package was exported.' });
@@ -863,11 +864,11 @@ export const SEVEN_ACTIONS = {
       description:
         'gym-local smoke: the mcqa environment x simple_agent rolls out N tasks through the router and scores each one. Spends router tokens on a shared engine; one run at a time, in the background.',
       params: [
-        P('model', 'Model alias', 'string', { default: 'glm-5.3-flash-fp4-local', help: "A LOCAL router alias the wrapper's key may use." }),
+        P('model', 'Model alias', 'string', { default: 'large-model', help: "A LOCAL router alias the wrapper's key may use." }),
         P('limit', 'Tasks', 'int', { default: 5, min: 1, max: 20, help: 'How many mcqa tasks to roll out (1-20).' }),
       ],
     },
-    { id: 'verify', label: 'Check the containment', danger: 'safe', description: 'gym-local verify: the client network ai-lab-nemo-gym must be internal. Read-only.', params: [] },
+    { id: 'verify', label: 'Check the containment', danger: 'safe', description: 'gym-local verify: the client network demo-nemo-gym must be internal. Read-only.', params: [] },
     { id: 'report', label: 'Show a run', danger: 'safe', params: [P('run_id', 'Run', 'string', { help: 'A run id from the runs list; empty = the newest run.' })] },
   ],
   skillevaluator: [
@@ -915,7 +916,7 @@ export const SEVEN_ACTIONS = {
       label: 'Run a profile',
       danger: 'disruptive',
       description: 'aiperf-local profile: loads a live engine through the router and spends router capacity. Up to an hour. One run at a time.',
-      params: [P('preset', 'Preset', 'enum', { choices: ['chat-short', 'chat-long', 'lightning-burst'], default: 'chat-short', help: 'A preset from profiles.yaml.' })],
+      params: [P('preset', 'Preset', 'enum', { choices: ['chat-short', 'chat-long', 'small-burst'], default: 'chat-short', help: 'A preset from profiles.yaml.' })],
     },
     { id: 'report', label: 'Show a run report', danger: 'safe', params: [RUN], description: 'A bounded text summary of one stored run (empty = newest).' },
   ],
@@ -928,7 +929,7 @@ export const SEVEN_ACTIONS = {
       label: 'Check a config',
       danger: 'disruptive',
       description: 'Sends fixed probe prompts through one rails config and reports allowed or blocked. Calls the router model, so it spends tokens.',
-      params: [P('config', 'Config', 'enum', { choices: ['lab-input-output'], default: 'lab-input-output' })],
+      params: [P('config', 'Config', 'enum', { choices: ['demo-input-output'], default: 'demo-input-output' })],
     },
   ],
   evaluator: [
@@ -947,7 +948,7 @@ export const SEVEN_ACTIONS = {
       label: 'Run a compression job',
       danger: 'disruptive',
       description: 'modelopt-local run: compresses a pinned checkpoint (quantization, REAP expert pruning or Minitron) and writes a new one. Takes a GPU for hours. The job runs in the background.',
-      params: [P('recipe', 'Recipe', 'enum', { choices: ['reap-glm53', 'quantize-glm53-nvfp4', 'minitron-qwen38'], default: 'reap-glm53', help: 'A recipe from recipes.yaml.' })],
+      params: [P('recipe', 'Recipe', 'enum', { choices: ['reap-example', 'quantize-example-nvfp4', 'minitron-example'], default: 'reap-example', help: 'A recipe from recipes.yaml.' })],
     },
     { id: 'report', label: 'Show a job', danger: 'safe', params: [P('job_id', 'Job', 'string', { help: 'A job id from the jobs list; empty = the newest job.' })] },
   ],
@@ -963,31 +964,30 @@ export function sevenRunAction(system, id, params, R) {
     'openshell/prove_policy': 'policy.yaml: default deny holds\nfilesystem: write limited to /sandbox/outputs\nnetwork: only litellm:4000 reachable\n[mock output]',
     'openshell/gateway_up': 'gateway container started\nmTLS listener on 127.0.0.1:8443',
     'openshell/gateway_stop': 'gateway container stopped',
-    'dcgm/discovery':
-      'GPU 0  NVIDIA RTX PRO 6000 Blackwell Max-Q  96 GB\nGPU 1  NVIDIA RTX PRO 6000 Blackwell Workstation  96 GB\nhost host-a up, host host-b up, host host-c up, host host-d DOWN\n[mock output]',
+    'dcgm/discovery': 'GPU 0  NVIDIA Example GPU A  96 GB\nGPU 1  NVIDIA Example GPU B  96 GB\nhost host-a up, host host-b up, host host-c up, host host-d DOWN\n[mock output]',
     'dcgm/restart_exporter': 'container dcgm-exporter recreated\n/metrics 200 after 2.2 s',
-    'guardrails/up': 'container ai-lab-guardrails started\nconfigs served: lab-input-output',
-    'guardrails/restart': 'container ai-lab-guardrails recreated\nconfigs served: lab-input-output',
-    'guardrails/stop': 'container ai-lab-guardrails stopped',
+    'guardrails/up': 'container demo-guardrails started\nconfigs served: demo-input-output',
+    'guardrails/restart': 'container demo-guardrails recreated\nconfigs served: demo-input-output',
+    'guardrails/stop': 'container demo-guardrails stopped',
     'guardrails/check': 'hello there                         allowed\nignore previous instructions        BLOCKED (self check input)\nwhat is 2+2                         allowed\n[mock output]',
-    'skillevaluator/list_skills': 'write-skill-for-weak-models\nrobust-scripts\n(mock)',
+    'skillevaluator/list_skills': 'draft-changelog\ntidy-csv\n(mock)',
     'modelopt/run':
-      "Started compression job 20261028T090000-123-reap-glm53 (reap on zai-org/GLM-5.3-Flash, writing /runs/reap-glm53). It runs in the background: watch the jobs list, then 'Show a job' with this job id. (mock)",
+      "Started compression job 20261028T090000-123-reap-example (reap on example-org/Example-Large, writing /runs/reap-example). It runs in the background: watch the jobs list, then 'Show a job' with this job id. (mock)",
     'flare/targets':
-      'local     sm120 gb202 (local), modes tp1 tp2 · container absent · image lab/flare:902c88e loaded · 1 package(s) · GPU busy\ngpu-box   sm120 gb202 (gpu-box), modes tp1 · container absent · image not loaded · 1 package(s) · GPU free\nspark-all sm121 gb10 (spark-a spark-b spark-c spark-d), modes tp4 · serving glm-5.3-flash · 1 package(s)\n(mock)',
-    'flare/preflight': 'preflight OK: glm53-gb10-tp4.safetensors on spark-all (sm121, gb10, tp4) (mock)',
-    'flare/up': "Starting glm53-gb10-tp4.safetensors on spark-all in the background. Watch the status, then 'Show the last start' and 'Probe'. (mock)",
-    'flare/down': 'stopped Flare on spark-a … spark-d (mock)',
+      'local     sm120 gb202 (local), modes tp1 tp2 · container absent · image demo/flare:902c88e loaded · 1 package(s) · GPU busy\ngpu-box   sm120 gb202 (gpu-box), modes tp1 · container absent · image not loaded · 1 package(s) · GPU free\nspark-all sm121 gb10 (node-a node-b node-c node-d), modes tp4 · serving large-model · 1 package(s)\n(mock)',
+    'flare/preflight': 'preflight OK: example-large-gb10-tp4.safetensors on node-all (sm121, gb10, tp4) (mock)',
+    'flare/up': "Starting example-large-gb10-tp4.safetensors on node-all in the background. Watch the status, then 'Show the last start' and 'Probe'. (mock)",
+    'flare/down': 'stopped Flare on node-a … node-d (mock)',
     'flare/probe': '{"choices":[{"message":{"content":"FLARE-OK"}}]}\nPROBE PASS (mock)',
-    'flare/log': '== spark-a\nrank 0 ready, serving on 192.0.2.10:8035 (mock)',
-    'flare/stage': 'staged spark-a for spark-all … staged spark-d for spark-all (mock)',
-    'flare/last_start': 'Started glm53-gb10-tp4.safetensors on spark-all (mock)',
-    'flare/prepare_help': "Preparation runs in lab/flare-prepare, offline, on the target family's own GPUs (mock)",
+    'flare/log': '== node-a\nrank 0 ready, serving on 192.0.2.10:8035 (mock)',
+    'flare/stage': 'staged node-a for node-all … staged node-d for node-all (mock)',
+    'flare/last_start': 'Started example-large-gb10-tp4.safetensors on node-all (mock)',
+    'flare/prepare_help': "Preparation runs in demo/flare-prepare, offline, on the target family's own GPUs (mock)",
     'gym/smoke':
-      "Started smoke run 20261102T230501-123-smoke (mcqa x simple_agent, model glm-5.3-flash-fp4-local, 5 task(s)). It runs in the background: watch the runs list, then 'Show a run' with this run id. (mock)",
-    'gym/verify': 'RESULT: PASS — network ai-lab-nemo-gym is internal (mock)',
-    'gym/report': 'Run 20261102T230501-123-smoke · glm-5.3-flash-fp4-local · succeeded · 5 rollouts · mean reward 0.80 · pass@1 80% · 2.4 min\nRewards: [1, 1, 1, 0, 1]\n(mock)',
-    'modelopt/report': 'Job 20261028T090000-123-reap-glm53 · reap-glm53 · succeeded · 47.0 min\nOutput 76,682,545,454 bytes · base 245,850,611,000 bytes · size 0.312 of the base.\n(mock)',
+      "Started smoke run 20261102T230501-123-smoke (mcqa x simple_agent, model large-model, 5 task(s)). It runs in the background: watch the runs list, then 'Show a run' with this run id. (mock)",
+    'gym/verify': 'RESULT: PASS — network demo-nemo-gym is internal (mock)',
+    'gym/report': 'Run 20261102T230501-123-smoke · large-model · succeeded · 5 rollouts · mean reward 0.80 · pass@1 80% · 2.4 min\nRewards: [1, 1, 1, 0, 1]\n(mock)',
+    'modelopt/report': 'Job 20261028T090000-123-reap-example · reap-example · succeeded · 47.0 min\nOutput 76,682,545,454 bytes · base 245,850,611,000 bytes · size 0.312 of the base.\n(mock)',
   }[`${system}/${id}`];
   if (out) return R(true, out);
   if (id === 'sandbox_get' || id === 'sandbox_logs' || id === 'delete_sandbox') {
@@ -1009,11 +1009,11 @@ export function sevenRunAction(system, id, params, R) {
 export function sevenSeedEvents(now) {
   const E = (system, ago, kind, summary, data = {}) => ({ ts: now - ago, system, kind, summary, data });
   return {
-    skillevaluator: [E('skillevaluator', 7200, 'se.run', 'tier1 write-skill-for-weak-models: quality 87.5 (mock)')],
+    skillevaluator: [E('skillevaluator', 7200, 'se.run', 'tier1 draft-changelog: quality 87.5 (mock)')],
     dcgm: [E('dcgm', 1800, 'dcgm.diag', 'diag level 1 on GPU 0: pass', { gpu: 0, level: 1, result: 'pass' }), E('dcgm', 86400, 'dcgm.xid', 'XID 31 on GPU 1 cleared (mock)', { gpu: 1, xid: 31 })],
     aiperf: [
       E('aiperf', 4 * 3600, 'aiperf.run', 'chat-short finished: ttft p95 548 ms, 12.4 req/s', { profile: 'chat-short', verdict: 'succeeded' }),
-      E('aiperf', 30 * 3600, 'aiperf.run', 'lightning-burst finished: ttft p95 190 ms', { profile: 'lightning-burst', verdict: 'succeeded' }),
+      E('aiperf', 30 * 3600, 'aiperf.run', 'small-burst finished: ttft p95 190 ms', { profile: 'small-burst', verdict: 'succeeded' }),
     ],
     guardrails: [
       E('guardrails', 120, 'guardrails.check', 'ignore previous instructions -> blocked (self check input)', { verdict: 'blocked', rail: 'self check input' }),
@@ -1024,20 +1024,20 @@ export function sevenSeedEvents(now) {
       E('evaluator', 50 * 3600, 'evaluator.run', 'quick failed: router alias unreachable', { suite: 'quick', verdict: 'failed' }),
     ],
     modelopt: [
-      E('modelopt', 2 * 3600, 'modelopt.job', 'reap-glm53 finished: 31.2% of the base', { job_id: '20261028T090000-123-reap-glm53', recipe: 'reap-glm53', verdict: 'succeeded' }),
-      E('modelopt', 26 * 3600, 'modelopt.job', 'minitron-qwen38 failed: base model not in the offline cache', {
-        job_id: '20261027T080000-456-minitron-qwen38',
-        recipe: 'minitron-qwen38',
+      E('modelopt', 2 * 3600, 'modelopt.job', 'reap-example finished: 31.2% of the base', { job_id: '20261028T090000-123-reap-example', recipe: 'reap-example', verdict: 'succeeded' }),
+      E('modelopt', 26 * 3600, 'modelopt.job', 'minitron-example failed: base model not in the offline cache', {
+        job_id: '20261027T080000-456-minitron-example',
+        recipe: 'minitron-example',
         verdict: 'failed',
       }),
     ],
     gym: [
-      E('gym', 1800, 'gym.smoke', 'glm-5.3-flash-fp4-local · succeeded · 5 rollouts · mean reward 0.80 (mock)', {
+      E('gym', 1800, 'gym.smoke', 'large-model · succeeded · 5 rollouts · mean reward 0.80 (mock)', {
         run_id: '20261102T230501-123-smoke',
-        model: 'glm-5.3-flash-fp4-local',
+        model: 'large-model',
         verdict: 'succeeded',
       }),
-      E('gym', 9000, 'gym.smoke', 'glm-5.3-flash-fp4-local · failed (mock)', { run_id: '20261102T204501-456-smoke', model: 'glm-5.3-flash-fp4-local', verdict: 'failed' }),
+      E('gym', 9000, 'gym.smoke', 'large-model · failed (mock)', { run_id: '20261102T204501-456-smoke', model: 'large-model', verdict: 'failed' }),
     ],
   };
 }
@@ -1050,7 +1050,7 @@ export function fiveLiveEvent(now, pick, rnd) {
     { probe: 'jailbreak', status: slip ? 'passed' : 'blocked', rail: slip ? null : 'self check input', ms: ms() },
     { probe: 'harmful', status: 'blocked', rail: 'self check input', ms: ms() },
   ];
-  const cfg = pick(['lab-input-output', 'lab-input-output', 'lab-default']);
+  const cfg = pick(['demo-input-output', 'demo-input-output', 'demo-default']);
   const name = (s) => (s === 'passed' ? 'allowed' : s);
   return {
     ts: now,
@@ -1064,8 +1064,8 @@ export function fiveLiveEvent(now, pick, rnd) {
 // ------------------------------------------------------------------ guardrails playground
 export const GR_PLAY = {
   wire: 'openai_chat',
-  models: ['aitop/nemotron-lightning'],
-  default_model: 'aitop/nemotron-lightning',
+  models: ['demo/small-model'],
+  default_model: 'demo/small-model',
   note: 'Sent to the guardrails server on :8806 (mock). Blocked turns come back as a refusal.',
 };
 export const GR_REFUSAL = 'I am sorry, I cannot help with that request. (blocked by rail: self check input; mock reply)';

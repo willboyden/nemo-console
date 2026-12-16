@@ -26,7 +26,7 @@ const json = async (p) => (await get(p)).json();
 const dev = (u) => fetch(`${base}${u}`, { headers: { 'X-Console': '1' } });
 const metrics = async (id) => (await json(`/systems/${id}/metrics`)).points;
 const keysOf = (points) => new Set(points.map((p) => p.key));
-const REAL_NAMES = /spark\d|ai300|aitop|node\d/i;
+const REAL_NAMES = /\b(spark|node)-?\d/i;
 
 test('fleet route: the documented shape, three or more hosts with one down, several GPUs, generic host names', async () => {
   for (const [window, step] of [
@@ -248,7 +248,7 @@ test('Switchyard series: counters are cumulative and the key comes back as reque
   for (const s of calls) assert.ok(s.points.filter((p, i) => i && p[1] < s.points[i - 1][1]).length <= 1);
   const rate = (s) => (s.points.at(-1)[1] - s.points[s.points.length - 2][1]) / 60;
   const by = Object.fromEntries(calls.map((s) => [s.label.model, rate(s)]));
-  assert.ok(by['nemotron-lightning'] > by['qwen3.8-27b-1m']);
+  assert.ok(by['small-model'] > by['example-27b']);
   const dec = a.series.filter((s) => s.key === 'sy.decisions_total');
   assert.equal(dec.length, 6);
   assert.ok(dec.every((s) => s.label.source && s.label.target));

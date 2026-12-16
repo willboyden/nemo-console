@@ -30,7 +30,7 @@ test('YAML strings: plain when safe, quoted when PyYAML would read something els
   assert.equal(edit('yaml', T, ['b'], "it's").out.split('\n')[1], "b: 'it''s'");
   assert.equal(edit('yaml', T, ['c'], 'x"y').out.split('\n')[2], 'c: "x\\"y"');
   assert.equal(edit('yaml', 'k: [a, b]\n', ['k', 1], 'c, d').node.value, 'c, d'); // inside [ ]: quoted
-  assert.ok(yamlPlainSafe('aitop/nemotron-lightning'));
+  assert.ok(yamlPlainSafe('demo/small-model'));
   assert.ok(!yamlPlainSafe('on'));
   assert.ok(!yamlPlainSafe('x: y'));
 });

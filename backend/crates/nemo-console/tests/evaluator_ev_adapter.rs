@@ -194,7 +194,7 @@ async fn test_metrics_scores_runs_and_verdicts() {
         scores,
         [
             (
-                ("gsm8k".to_owned(), "aitop/nemotron-lightning".to_owned()),
+                ("gsm8k".to_owned(), "airig/nemotron-lightning".to_owned()),
                 0.9
             ),
             (("mmlu".to_owned(), "other/model".to_owned()), 0.48)

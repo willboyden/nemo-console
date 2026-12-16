@@ -80,7 +80,7 @@ test('a down Dynamo is 200 with health=down and metrics.available=false (never a
   assert.equal(m.available, false);
   assert.deepEqual(m.points, []);
   assert.ok(m.error);
-  assert.equal((await post('/systems/dynamo/playground/chat', { model: 'unsloth/Qwen3.8-27B-NVFP4', messages: [{ role: 'user', content: 'x' }] })).status, 503);
+  assert.equal((await post('/systems/dynamo/playground/chat', { model: 'unsloth/Example-27B-NVFP4', messages: [{ role: 'user', content: 'x' }] })).status, 503);
   await dev(`${base}/__dev/scenario?dynamo=loading`);
   const ld = await (await get('/systems/dynamo/status')).json();
   assert.equal(ld.health, 'degraded');
@@ -99,7 +99,7 @@ test('config: read, validate (authoritative flag), 409 on stale sha, rollback ou
   const f = await (await get('/systems/switchyard/config/routes')).json();
   assert.equal(f.sha256, sha(f.content));
   assert.equal(f.spec.editable, true);
-  const bad = f.content.replace('capable_target = "flash-next-auto"', 'capable_target = "nope"');
+  const bad = f.content.replace('capable_target = "mid-auto"', 'capable_target = "nope"');
   const v = await (await post('/systems/switchyard/config/routes/validate', { content: bad })).json();
   assert.equal(v.ok, false);
   assert.match(v.diagnostics[0].message, /unknown target nope/);
@@ -145,15 +145,15 @@ test('actions: disruptive need confirm; dynamo up is refused while the sharing e
   await dev(`${base}/__dev/scenario?dynamo=down`);
   await dev(`${base}/__dev/vllm?run=1`);
   const pf = await (await post('/systems/dynamo/actions/preflight', { params: {}, confirm: false })).json();
-  assert.match(pf.output, /shares_card: ai-lab-vllm-qwen38-vllm-1 \(running\)/);
-  assert.match(pf.output, /qwen3\.8-27b-1m/);
+  assert.match(pf.output, /shares_card: demo-engine-1 \(running\)/);
+  assert.match(pf.output, /example-27b/);
   assert.equal(pf.problems[0].severity, 'warn');
   let up = await (await post('/systems/dynamo/actions/up', { params: {}, confirm: true })).json();
   assert.equal(up.ok, false);
   assert.ok(up.problems[0].fix);
   up = await (await post('/systems/dynamo/actions/up', { params: { stop_sharing_engine: true }, confirm: true })).json();
   assert.equal(up.ok, true);
-  assert.match(up.output, /stopped ai-lab-vllm-qwen38-vllm-1/);
+  assert.match(up.output, /stopped demo-engine-1/);
   assert.equal((await (await get('/systems/dynamo/status')).json()).health, 'degraded');
   await dev(`${base}/__dev/scenario?dynamo=up`);
   await dev(`${base}/__dev/vllm?run=0`);
@@ -342,9 +342,9 @@ test('9.12: the index state, the trace list and one trace carry exactly the docu
     list.facets.client.reduce((a, x) => a + x.count, 0),
     list.total,
   );
-  const filtered = (await J('/traces?window=all&status=error&client=opencode&limit=200'))[1];
+  const filtered = (await J('/traces?window=all&status=error&client=coder&limit=200'))[1];
   assert.deepEqual(filtered.facets, list.facets, 'choosing filters does not change the facets');
-  assert.deepEqual(new Set(list.items.map((x) => x.client).filter(Boolean)), new Set(['opencode', 'claude-cli', 'example-agent']));
+  assert.deepEqual(new Set(list.items.map((x) => x.client).filter(Boolean)), new Set(['coder', 'claude-cli', 'example-agent']));
   assert.ok(
     list.items.some((x) => x.client === null),
     'a trace with no recognisable client',
@@ -378,7 +378,7 @@ test('9.12: list filters, sort, pagination and window/anchor are honoured; bad v
   const all = await L('window=all&limit=200');
   const err = await L('window=all&status=error&limit=200');
   assert.ok(err.total >= 3 && err.items.every((x) => x.status === 'error'));
-  assert.ok((await L('window=all&client=opencode&limit=200')).items.every((x) => x.client === 'opencode'));
+  assert.ok((await L('window=all&client=coder&limit=200')).items.every((x) => x.client === 'coder'));
   assert.ok((await L('window=all&model=judge-small&limit=200')).items.every((x) => x.models.includes('judge-small')));
   assert.ok((await L('window=all&min_ms=15000&limit=200')).items.every((x) => x.duration_ms >= 15000));
   const page = await L('window=all&limit=5&offset=5&sort=duration&order=desc');
@@ -491,7 +491,7 @@ test('9.12: sessions, with context that grows; analytics, trajectories and captu
   assert.ok(a.scatter.length > 0 && a.scatter.length <= 600);
   same(a.scatter[0], kw('scatter'));
   for (const k of ['ts', 'traces', 'llm_calls', 'errors', 'input_tokens', 'output_tokens', 'cached_tokens', 'p50_ms', 'p95_ms', 'ttfc_p50_ms']) assert.equal(a.series[k].length, a.series.ts.length, k);
-  assert.ok((await J('/analytics?window=all&client=opencode'))[1].totals.traces < a.totals.traces, 'filters narrow the totals');
+  assert.ok((await J('/analytics?window=all&client=coder'))[1].totals.traces < a.totals.traces, 'filters narrow the totals');
   assert.equal((await J('/analytics?buckets=5'))[0], 422);
   const [, tj] = await J('/trajectories');
   same(tj, ['total', 'offset', 'limit', 'items']);

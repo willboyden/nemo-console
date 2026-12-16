@@ -1274,8 +1274,7 @@ An independent pre-release audit returned SHIP-WITH-FIXES; each fix has a test t
 7. **Publication hygiene.** Personal paths, private repository and host names, process wording and lock markers
    removed from docs, comments and generators; DCGM fixtures use `node1..5` and 192.0.2.0/24; the xstate fixture was
    regenerated with the Python reference using fixed, obviously fake keys (`nck_TEST-ONLY-not-a-secret-*`). Product
-   defaults that name the original deployment (the Prometheus job names `dcgm-sparks` / `dcgm-aitop100`, the model
-   alias `aitop/nemotron-lightning`) are unchanged: they are settings defaults shared with the Python release, and
+   defaults that name the original deployment (two Prometheus job names and one model alias) are unchanged: they are settings defaults shared with the Python release, and
    changing them is a behaviour change for existing users. Python test ids in `TEST-MAP.md` / `parity/pytest-ids.txt`
    keep their names (they are the frozen reference's ids).
 8. **Release plumbing.** The stub adapter, `AdapterError::NotPorted` and the 501 `not_ported` envelope are removed;

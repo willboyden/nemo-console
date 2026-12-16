@@ -122,7 +122,7 @@ async fn output(cmd: &mut Command) -> Output {
 
 const GOOD: &[&str] = &[
     "--model",
-    "aitop/nemotron-lightning",
+    "airig/nemotron-lightning",
     "--endpoint-type",
     "chat",
     "--streaming",
@@ -166,7 +166,7 @@ async fn test_every_flag_the_console_renders_is_accepted() {
             && got.contains(&"--no-server-metrics")
     );
     let i = got.iter().position(|x| *x == "--model").unwrap();
-    assert!(got[i + 1] == "aitop/nemotron-lightning" && got.contains(&"--use-server-token-count"));
+    assert!(got[i + 1] == "airig/nemotron-lightning" && got.contains(&"--use-server-token-count"));
     let key = std::fs::read_to_string(format!("{}.key", e.stub_out.display())).unwrap();
     assert_eq!(key, "sk-FAKE-not-a-real-key-0123456789"); // env only
     assert!(!out.contains("sk-FAKE")); // never argv

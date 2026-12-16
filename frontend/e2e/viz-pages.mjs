@@ -650,9 +650,9 @@ async function visitOpenShell(ctx) {
   await need(`![...document.querySelectorAll('.os-viz button')].some((b) => /delete|apply|allow|policy/i.test(b.textContent))`, 'the new cards have no control that changes a sandbox or a policy');
   // the chosen sandbox is in the URL, and a deleted one cannot be chosen
   await need(`/[?&]sandbox=/.test(location.hash)`, 'the sandbox whose decisions are shown is kept in the URL');
-  await setSelect(ctx, '#os-sandbox', 'lab-shell-01');
+  await setSelect(ctx, '#os-sandbox', 'demo-shell-01');
   await need(
-    `/sandbox=lab-shell-01/.test(location.hash) && document.querySelector('#os-sandbox').value === 'lab-shell-01' && /decisions between/.test(document.querySelector('.os-dec-totals').textContent)`,
+    `/sandbox=demo-shell-01/.test(location.hash) && document.querySelector('#os-sandbox').value === 'demo-shell-01' && /decisions between/.test(document.querySelector('.os-dec-totals').textContent)`,
     'choosing another sandbox loads its decisions and writes it into the URL',
     30000,
   );

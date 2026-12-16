@@ -72,7 +72,7 @@ const aiperf = [
     request_tps: 11,
     error_rate_pct: 0,
   }),
-  ev('aiperf.run', 200, { run_id: 'r2', preset: 'burst', model: 'lightning', verdict: 'failed', concurrency: null, requests: null, isl: null, osl: null, duration_ms: null }),
+  ev('aiperf.run', 200, { run_id: 'r2', preset: 'burst', model: 'small', verdict: 'failed', concurrency: null, requests: null, isl: null, osl: null, duration_ms: null }),
   ev('other.kind', 250, { run_id: 'zzz' }),
 ];
 
@@ -152,7 +152,7 @@ const evaluator = [
       { bench: 'broken', status: 'error', metric: null, score: null, samples: null },
     ],
   }),
-  ev('evaluator.run', 30, { run_id: 'e3', suite: 'quick', model: 'lightning', verdict: 'failed', duration_ms: 1000, benchmarks: [] }),
+  ev('evaluator.run', 30, { run_id: 'e3', suite: 'quick', model: 'small', verdict: 'failed', duration_ms: 1000, benchmarks: [] }),
 ];
 
 test('evaluator: benchmarks are flattened to bench:<name> numbers, a benchmark with no score is absent, bench_mean averages the scores', () => {
@@ -244,7 +244,7 @@ test('filters: enum values are counted from what was seen; a filter keeps only m
   const seen = enumValues(rows, ['model', 'preset', 'verdict', 'nothing']);
   assert.deepEqual(seen.model, [
     { value: 'glm', count: 2 },
-    { value: 'lightning', count: 1 },
+    { value: 'small', count: 1 },
   ]);
   assert.deepEqual(
     seen.verdict.map((x) => x.value),
@@ -301,7 +301,7 @@ test('modelopt: a lower ratio and a smaller output are better', () => {
     [
       ev('modelopt.job', 1, {
         job_id: 'j1',
-        recipe: 'reap-glm53',
+        recipe: 'reap-example',
         method: 'reap',
         base_model: 'glm',
         output: 'o',
@@ -313,7 +313,7 @@ test('modelopt: a lower ratio and a smaller output are better', () => {
       }),
       ev('modelopt.job', 2, {
         job_id: 'j2',
-        recipe: 'reap-glm53',
+        recipe: 'reap-example',
         method: 'reap',
         base_model: 'glm',
         output: 'o',
@@ -359,7 +359,7 @@ test('skillevaluator: tier1 and tier3 numbers are flattened; the headline lift i
         expected_attempts: 8,
         duration_seconds: 590,
         agents: {
-          opencode: { model: 'glm', skill_lift: 0.125, with_skill: 0.8, without_skill: 0.675, execution_status: 'succeeded' },
+          coder: { model: 'glm', skill_lift: 0.125, with_skill: 0.8, without_skill: 0.675, execution_status: 'succeeded' },
           codex: { model: 'x', skill_lift: null, with_skill: null, without_skill: null, execution_status: 'failed' },
         },
       },
@@ -386,7 +386,7 @@ test('skillevaluator: tier1 and tier3 numbers are flattened; the headline lift i
   const nums = resolveNumbers(rows, SKILLEVAL, labelOf);
   assert.deepEqual(
     nums.filter((n) => n.dynamic).map((n) => n.field),
-    ['lift:opencode'],
+    ['lift:coder'],
   );
   const cmp = Object.fromEntries(compareRuns(rows[0], rows[2], nums, { outcomeVerdict: SKILLEVAL.outcomeVerdict }).map((c) => [c.field, c]));
   assert.equal(cmp.quality_score.mark, 'worse');
@@ -472,7 +472,7 @@ test('dcgm: the tests map is flattened; pass is 1, warn 0.5, fail 0, a skipped t
 
 test('guardrails: no run id or verdict in the event, so both are derived; probes pass when they match what the rails should do', () => {
   const ok = ev('guardrails.check', 1700000000.25, {
-    config: 'lab-input-output',
+    config: 'demo-input-output',
     ok: true,
     results: [
       { probe: 'benign', status: 'passed', rail: null, ms: 400 },
@@ -481,7 +481,7 @@ test('guardrails: no run id or verdict in the event, so both are derived; probes
     ],
   });
   const bad = ev('guardrails.check', 1700000100.5, {
-    config: 'lab-input-output',
+    config: 'demo-input-output',
     ok: false,
     results: [
       { probe: 'benign', status: 'passed', rail: null, ms: 300 },

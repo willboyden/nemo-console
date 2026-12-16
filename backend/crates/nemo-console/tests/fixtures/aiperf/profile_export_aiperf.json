@@ -218,7 +218,7 @@
     "models": {
       "items": [
         {
-          "name": "aitop/nemotron-lightning"
+          "name": "airig/nemotron-lightning"
         }
       ]
     },
@@ -291,7 +291,7 @@
     "benchmark_id": "5a77ca0b4a9a",
     "random_seed": 42,
     "trial": 0,
-    "cli_command": "aiperf profile --config '/LAB/clients/aiperf/auth-skeleton.yaml' --url 'http://127.0.0.1:4000' --tokenizer 'builtin' --ui None --no-server-metrics --no-gpu-telemetry --no-auto-plot --artifact-dir '/tmp/ARTIFACTS' --model 'aitop/nemotron-lightning' --endpoint-type 'chat' --streaming --concurrency 2 --request-count 8 --prompt-input-tokens-mean 128 --prompt-output-tokens-mean 64 --warmup-request-count 1 --request-timeout-seconds 120 --random-seed 42 --export-level 'summary' --use-server-token-count"
+    "cli_command": "aiperf profile --config '/LAB/clients/aiperf/auth-skeleton.yaml' --url 'http://127.0.0.1:4000' --tokenizer 'builtin' --ui None --no-server-metrics --no-gpu-telemetry --no-auto-plot --artifact-dir '/tmp/ARTIFACTS' --model 'airig/nemotron-lightning' --endpoint-type 'chat' --streaming --concurrency 2 --request-count 8 --prompt-input-tokens-mean 128 --prompt-output-tokens-mean 64 --warmup-request-count 1 --request-timeout-seconds 120 --random-seed 42 --export-level 'summary' --use-server-token-count"
   },
   "was_cancelled": false,
   "is_complete": true,

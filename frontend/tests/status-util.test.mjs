@@ -34,13 +34,13 @@ test('healthChanges reports only flips', () => {
   assert.deepEqual(healthChanges(null, b), []);
 });
 test('parsePreflight names the sharing container, its state and the dark aliases', () => {
-  const out = 'dynamo_state: up\nshares_card: ai-lab-vllm-qwen38-vllm-1 (stopped)\nrouter_aliases_dark: qwen3.8-27b-1m, switchyard capable tier (auto-local cannot escalate)\nother_cards: untouched';
+  const out = 'dynamo_state: up\nshares_card: demo-engine-1 (stopped)\nrouter_aliases_dark: example-27b, switchyard capable tier (auto-local cannot escalate)\nother_cards: untouched';
   const p = parsePreflight(out);
-  assert.equal(p.container, 'ai-lab-vllm-qwen38-vllm-1');
+  assert.equal(p.container, 'demo-engine-1');
   assert.equal(p.sharingRunning, false);
-  assert.deepEqual(p.darkAliases, ['qwen3.8-27b-1m', 'switchyard capable tier']);
-  assert.equal(parsePreflight('shares_card: ai-lab-vllm-qwen38-vllm-1 (running)').sharingRunning, true);
-  assert.equal(parsePreflight('shares_card: ai-lab-vllm-qwen38-vllm-1 (not running)').sharingRunning, false);
+  assert.deepEqual(p.darkAliases, ['example-27b', 'switchyard capable tier']);
+  assert.equal(parsePreflight('shares_card: demo-engine-1 (running)').sharingRunning, true);
+  assert.equal(parsePreflight('shares_card: demo-engine-1 (not running)').sharingRunning, false);
   const none = parsePreflight('free text without structure');
   assert.equal(none.parsed, false);
   assert.equal(none.container, null);
@@ -98,23 +98,23 @@ test('health "off" (opt-in, stopped on purpose) is neutral everywhere: badge, gl
 test('parsePreflight: every sharer, the backend-named stoppable engine only, prose never mistaken for machine keys', () => {
   const out = [
     'Dynamo worker GPU: pinned by UUID in the compose; up/down of Dynamo touches no other container.',
-    'While Dynamo holds the card these are dark (qwen3.8-flash-next, x). Restore the default model with `y`.',
-    'shares_card: ai-lab-sglang-flashnext-flashnext-1 (running)',
-    'shares_card: ai-lab-vllm-qwen38-vllm-1 (stopped)',
+    'While Dynamo holds the card these are dark (mid-model, x). Restore the default model with `y`.',
+    'shares_card: demo-demo-sglang-mid-model-1 (running)',
+    'shares_card: demo-engine-1 (stopped)',
     'stoppable: none',
     'router_aliases_dark: none',
   ].join('\n');
   const p = parsePreflight(out);
   assert.deepEqual(p.sharers, [
-    { name: 'ai-lab-sglang-flashnext-flashnext-1', running: true },
-    { name: 'ai-lab-vllm-qwen38-vllm-1', running: false },
+    { name: 'demo-demo-sglang-mid-model-1', running: true },
+    { name: 'demo-engine-1', running: false },
   ]);
   assert.equal(p.stoppable, null); // the default model is never offered for stopping
   assert.deepEqual(p.darkAliases, []); // "none" is not an alias
-  const q = parsePreflight('shares_card: ai-lab-vllm-qwen38-vllm-1 (running)\nstoppable: ai-lab-vllm-qwen38-vllm-1 (running)\nrouter_aliases_dark: none');
-  assert.deepEqual(q.stoppable, { name: 'ai-lab-vllm-qwen38-vllm-1', running: true });
-  const r = parsePreflight('shares_card: none\nstoppable: none\nrouter_aliases_dark: qwen3.8-flash-next, direct-flashnext (Switchyard and Relay)');
+  const q = parsePreflight('shares_card: demo-engine-1 (running)\nstoppable: demo-engine-1 (running)\nrouter_aliases_dark: none');
+  assert.deepEqual(q.stoppable, { name: 'demo-engine-1', running: true });
+  const r = parsePreflight('shares_card: none\nstoppable: none\nrouter_aliases_dark: mid-model, direct-mid-model (Switchyard and Relay)');
   assert.deepEqual(r.sharers, []);
   assert.equal(r.container, null);
-  assert.deepEqual(r.darkAliases, ['qwen3.8-flash-next', 'direct-flashnext']);
+  assert.deepEqual(r.darkAliases, ['mid-model', 'direct-mid-model']);
 });

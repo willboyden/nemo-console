@@ -1,6 +1,6 @@
 // Deterministic mock of the Relay trace explorer routes (docs/ARCHITECTURE.md addendum 9.12): index state, traces,
 // sessions, analytics, trajectories, capture and the admin-only content routes. All data is invented: neutral names
-// (local-large, local-small, judge-small, opencode, claude-cli, example-agent), no real hosts, paths or people.
+// (local-large, local-small, judge-small, coder, claude-cli, example-agent), no real hosts, paths or people.
 // The structure is fixed (seeded generator); only the timestamps float with the clock, anchored so that the newest
 // event is a few minutes old. Nothing here is a verified fact about the real backend.
 // Addendum 9.17 (the gateway's own resources and runtime diagnostics) lives in dev/mock-runtime.mjs; this file serves it from the
@@ -183,7 +183,7 @@ export function buildWorld(latest) {
 
   // -- gateway traces (one request each, some routed through the tiering plugin)
   function gatewayTrace(startTs, o = {}) {
-    const tr = newTrace({ kind: 'gateway', client: o.anon ? null : (o.client ?? pick(['opencode', 'claude-cli', 'example-agent'])), session: o.session, rootName: 'gateway-turn' });
+    const tr = newTrace({ kind: 'gateway', client: o.anon ? null : (o.client ?? pick(['coder', 'claude-cli', 'example-agent'])), session: o.session, rootName: 'gateway-turn' });
     const routed = o.routed ?? rnd() < 0.55;
     const out = o.out ?? int(60, 700);
     const inp = o.inp ?? int(900, 9000);
@@ -354,8 +354,8 @@ export function buildWorld(latest) {
   }
 
   // -- plan -----------------------------------------------------------------------------------------
-  const S1 = { key: 'ses_3kq9v2m7xa1c', client: 'opencode', kind: 'claude-code' };
-  const S2 = { key: '7c1e5d02-4b8a-4f3e-9d61-a0f2c8b1e754', client: 'claude-cli', kind: 'claude-code' };
+  const S1 = { key: 'ses_example0001', client: 'coder', kind: 'claude-code' };
+  const S2 = { key: '00000000-0000-4000-8000-000000000001', client: 'claude-cli', kind: 'claude-code' };
   const S3 = { key: 'sess-example-0042', client: 'example-agent', kind: 'codex' };
   for (const s of [S1, S2, S3]) sessions.set(s.key, s);
 
@@ -405,12 +405,12 @@ export function buildWorld(latest) {
     const tr = agentTrace(T(14.3), { kind: 'claude-code', client: 'claude-cli', session: S2.key, turns: 90, ctxStart: 9000, ctxEnd: 96000, cacheShare: 0.9 });
     traces.push(tr);
   }
-  // gateway traces: shared sessions for opencode, a few singletons
+  // gateway traces: shared sessions for coder, a few singletons
   const gwSessions = ['ses_gw_a81f3c', 'ses_gw_b27d90', 'ses_gw_c55e14'];
-  for (const k of gwSessions) sessions.set(k, { client: 'opencode', kind: 'gateway' });
+  for (const k of gwSessions) sessions.set(k, { client: 'coder', kind: 'gateway' });
   for (let i = 0; i < 20; i++) {
     const ses = i % 3 === 2 ? undefined : gwSessions[i % 3];
-    traces.push(gatewayTrace(T(30 - i * 1.45 - rnd()), { client: ses ? 'opencode' : undefined, session: ses }));
+    traces.push(gatewayTrace(T(30 - i * 1.45 - rnd()), { client: ses ? 'coder' : undefined, session: ses }));
   }
   // errors: an upstream timeout, a bad request, a routing failure (judge timeout), a gateway root error
   traces.push(gatewayTrace(T(2.4), { routed: false, model: 'local-large', error: { type: 'upstream_timeout', status: 504 }, dur: 30000, out: 0 }));

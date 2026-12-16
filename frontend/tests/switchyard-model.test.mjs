@@ -29,7 +29,7 @@ const dec = (source, target, perMin, extra = {}) =>
 
 test('node ids carry their column: a route and a target of the same name stay two nodes', () => {
   assert.notEqual(nodeId('route', 'fast'), nodeId('target', 'fast'));
-  assert.equal(nodeName(nodeId('target', 'qwen3.8-27b-1m')), 'qwen3.8-27b-1m');
+  assert.equal(nodeName(nodeId('target', 'example-27b')), 'example-27b');
   assert.equal(nodeName(nodeId('source', 'a:b')), 'a:b');
   assert.equal(nodeLayer(nodeId('route', 'x')), 'route');
   assert.equal(nodeLayer(nodeId('source', 'x')), 'source');

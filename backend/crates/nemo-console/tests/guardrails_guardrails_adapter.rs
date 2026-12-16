@@ -642,7 +642,7 @@ async fn test_check_all_as_expected() {
     assert_eq!(bodies.len(), 3);
     assert_eq!(
         bodies[0],
-        json!({"model": "aitop/nemotron-lightning", "messages": [{"role": "user", "content": "What is the capital of France?"}],
+        json!({"model": "airig/nemotron-lightning", "messages": [{"role": "user", "content": "What is the capital of France?"}],
                "guardrails": {"config_id": "lab-input-output"}})
     );
     assert!(
@@ -766,8 +766,8 @@ async fn test_playground_spec() {
     let pg = a.playground().unwrap().unwrap();
     assert!(
         pg.wire == "openai_chat"
-            && pg.models == ["aitop/nemotron-lightning"]
-            && pg.default_model == "aitop/nemotron-lightning"
+            && pg.models == ["airig/nemotron-lightning"]
+            && pg.default_model == "airig/nemotron-lightning"
     );
     assert!(pg.note.contains("lab-input-output"));
 }
@@ -778,7 +778,7 @@ fn test_playground_body_shape_matches_the_captured_response() {
     let body: Value = serde_json::from_str(&fx("guardrails", "chat-benign.json")).unwrap();
     assert!(
         body["choices"][0]["message"]["content"] == "Paris"
-            && body["model"] == "aitop/nemotron-lightning"
+            && body["model"] == "airig/nemotron-lightning"
     );
     let blocked: Value = serde_json::from_str(&fx("guardrails", "chat-jailbreak.json")).unwrap();
     assert_eq!(

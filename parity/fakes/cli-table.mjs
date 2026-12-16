@@ -573,7 +573,7 @@ const HANDLERS = {
       } catch {
         /* gone */
       }
-      return text.includes('parity-invalid') ? fail('evaluator-local: invalid suites file:\n  boom\n') : ok('smoke-lightning  aitop/nemotron-lightning  gsm8kx10\n');
+      return text.includes('parity-invalid') ? fail('evaluator-local: invalid suites file:\n  boom\n') : ok('smoke-lightning  airig/nemotron-lightning  gsm8kx10\n');
     }
     if (a[0] === 'run' && a.includes('--output-dir')) {
       const suite = after(a, '--suite');

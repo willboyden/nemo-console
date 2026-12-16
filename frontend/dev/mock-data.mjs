@@ -9,16 +9,16 @@ base_url = "http://litellm:4000/v1"
 forward_auth = true
 max_retries = 2
 
-[targets.lightning]
-id = "nemotron-lightning"
+[targets.small]
+id = "small-model"
 llm_client = "litellm"
 
-[targets.qwen-27b-1m]
-id = "qwen3.8-27b-1m"
+[targets.example-27b]
+id = "example-27b"
 llm_client = "litellm"
 
-[targets.flash-next]
-id = "qwen3.8-flash-next"
+[targets.mid-model]
+id = "mid-model"
 llm_client = "litellm"
 
 # auto-local's capable tier is the default engine (since 2026-09-26). Own client on purpose: target identity is
@@ -29,43 +29,43 @@ base_url = "http://litellm:4000/v1"
 forward_auth = true
 max_retries = 2
 
-[targets.flash-next-auto]
-id = "qwen3.8-flash-next"
+[targets.mid-auto]
+id = "mid-model"
 llm_client = "litellm_auto"
 
 # PRIMARY. Fully local.
 [routes.auto-local]
 id = "auto-local"
 type = "stage_router"
-capable_target = "flash-next-auto"
-efficient_target = "lightning"
+capable_target = "mid-auto"
+efficient_target = "small"
 picker = "efficient_first"
 confidence_threshold = 0.5
 recent_turn_window = 3
 context_window = 262144
 
 [routes.auto-local.classifier]
-target = "lightning"
+target = "small"
 base_threshold = 0.5
 max_output_tokens = 4096
 
-[routes.auto-flashnext]
-id = "auto-flashnext"
+[routes.auto-mid]
+id = "auto-mid"
 type = "stage_router"
-capable_target = "flash-next"
-efficient_target = "lightning"
+capable_target = "mid-model"
+efficient_target = "small"
 picker = "efficient_first"
 confidence_threshold = 0.5
 
-[routes.direct-lightning]
-id = "direct-lightning"
+[routes.direct-small]
+id = "direct-small"
 type = "passthrough"
-target = "lightning"
+target = "small"
 
 [routes.direct-27b]
 id = "direct-27b"
 type = "passthrough"
-target = "qwen-27b-1m"
+target = "example-27b"
 `;
 
 export const RELAY_ROUTES = `# Switchyard deployment for the NeMo Relay NATIVE PLUGIN (mock copy)
@@ -78,23 +78,23 @@ base_url = "http://127.0.0.1:4000"
 api_key_env = "LITELLM_MASTER_KEY"
 max_retries = 2
 
-[targets.lightning]
-id = "nemotron-lightning"
+[targets.small]
+id = "small-model"
 llm_client = "litellm_anthropic"
 
-[targets.qwen-27b-1m]
-id = "qwen3.8-27b-1m"
+[targets.example-27b]
+id = "example-27b"
 llm_client = "litellm_anthropic"
 
-[targets.flash-next]
-id = "qwen3.8-flash-next"
+[targets.mid-model]
+id = "mid-model"
 llm_client = "litellm_anthropic"
 
 [routes.auto-local]
 id = "auto-local"
 type = "stage_router"
-capable_target = "flash-next"
-efficient_target = "lightning"
+capable_target = "mid-model"
+efficient_target = "small"
 picker = "efficient_first"
 confidence_threshold = 0.5
 `;
@@ -165,14 +165,14 @@ export const DYNAMO_CATALOG = [
     help: 'Name clients use in requests to the frontend.',
     type: 'string',
     group: 'model',
-    default: 'unsloth/Qwen3.8-27B-NVFP4',
+    default: 'unsloth/Example-27B-NVFP4',
     requires_restart: true,
   },
   {
     key: 'gpu_memory_utilization',
     flag: '--gpu-memory-utilization',
     label: 'GPU memory utilisation',
-    help: 'Fraction of the card the worker may claim. The card is shared with vllm-qwen38.',
+    help: 'Fraction of the card the worker may claim. The card is shared with demo-engine.',
     type: 'float',
     group: 'memory',
     default: 0.9,
@@ -288,11 +288,11 @@ export const DD_SCRIPTS = ['support_tickets.py', 'code_review_prs.py', 'release_
 export const DD_COLS = ['id', 'subject', 'priority', 'assignee', 'created_at', 'body', 'csat', 'escalated', 'tags'];
 
 export const DD_SCRIPT = `# Generate a synthetic support-ticket dataset through the lab router.
-# Every generation call goes to LiteLLM on 127.0.0.1:4000 (alias lab-text).
+# Every generation call goes to LiteLLM on 127.0.0.1:4000 (alias demo-text).
 from data_designer.config import DataDesignerConfigBuilder
 from data_designer.config.models import ModelProvider, ModelConfig
 
-PROVIDER_NAME = "lab-router"
+PROVIDER_NAME = "demo-router"
 PROVIDER_ENDPOINT = "http://127.0.0.1:4000/v1"
 API_KEY_ENV = "LITELLM_DD_KEY"      # env NAME only; the wrapper injects the value
 
@@ -305,7 +305,7 @@ PROVIDER = ModelProvider(
 
 def load_config_builder() -> DataDesignerConfigBuilder:
     builder = DataDesignerConfigBuilder(model_providers=[PROVIDER])
-    builder.add_model_config(ModelConfig(alias="lab-text", model="glm-5.3-flash-next-local", provider=PROVIDER_NAME))
+    builder.add_model_config(ModelConfig(alias="demo-text", model="large-model", provider=PROVIDER_NAME))
     builder.add_column(name="subject", prompt="One-line summary of a plausible support ticket.", info_type="text")
     builder.add_column(name="body", prompt="Three sentences describing the ticket in detail.", info_type="text")
     return builder
@@ -407,7 +407,7 @@ export const DD_RUNS = [
     ts: Date.now() / 1000 - 86400,
     columns: DD_COLS,
     rows: [],
-    error: 'lab-lightning answered 429 for 3 consecutive retries (records: 0 written)',
+    error: 'demo-small answered 429 for 3 consecutive retries (records: 0 written)',
     files: [],
   },
 ];

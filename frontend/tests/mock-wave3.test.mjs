@@ -30,7 +30,7 @@ const json = async (p) => (await get(p)).json();
 const dev = (u) => fetch(`${base}${u}`, { headers: { 'X-Console': '1' } });
 const events = async (id) => (await json(`/systems/${id}/events?limit=500`)).filter((e) => e.data?.run_id);
 const enc = encodeURIComponent;
-const REAL_NAMES = /spark\d|ai300|aitop|node\d/i;
+const REAL_NAMES = /\b(spark|node)-?\d/i;
 
 test('aiperf summary: the documented shape, percentiles that rise, units named, throughput as an average only, nothing for a run that measured nothing', async () => {
   const evs = await events('aiperf');

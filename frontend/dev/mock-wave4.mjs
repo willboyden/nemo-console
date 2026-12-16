@@ -2,7 +2,7 @@
 // per-target counters, the up / down histories, and the Audit history with `GET /audit/summary` and the `since` / `until` / `actor` / `status` filters. MOCK-ONLY: every number is invented so
 // the pages can be built and screenshotted; the SHAPES follow the contract (rails `{configs: [{id, main_model, input, output, streaming, retrieval}], problems}`; decisions `{sandbox,
 // rows: [{ts, category, verdict, kind, target}], truncated}` with 404 for a sandbox that is not in the list; audit summary `{window, by_day, by_actor, errors, denied_total}`;
-// openshell.sandbox events `{name, id, phase, action: present | created | phase | deleted, previous_phase}`). Names are generic (host-a, example.test, spark-a ...): no real lab host name
+// openshell.sandbox events `{name, id, phase, action: present | created | phase | deleted, previous_phase}`). Names are generic (host-a, example.test, node-a ...): no real lab host name
 // appears here. Everything is a deterministic function of the clock-relative time and its own seeded generators, so two requests agree and a chart does not jump on refresh.
 
 const DAY = 86400;
@@ -29,24 +29,24 @@ export function railsAnswer(mode = 'ok') {
   if (mode === 'empty') return { configs: [], problems: [] };
   const configs = [
     {
-      id: 'lab-input-output',
+      id: 'demo-input-output',
       main_model: 'chat-model-small',
       input: ['self check input', 'check jailbreak', 'mask sensitive data on input'],
       output: ['self check output', 'mask sensitive data on output'],
       streaming: { enabled: true, chunk_size: 200, context_size: 50 },
       retrieval: ['check retrieval relevance'],
     },
-    { id: 'lab-default', main_model: 'chat-model-small', input: ['self check input'], output: [], streaming: { enabled: false, chunk_size: null, context_size: null }, retrieval: [] },
-    { id: 'lab-bare', main_model: null, input: [], output: [], streaming: null, retrieval: [] },
+    { id: 'demo-default', main_model: 'chat-model-small', input: ['self check input'], output: [], streaming: { enabled: false, chunk_size: null, context_size: null }, retrieval: [] },
+    { id: 'demo-bare', main_model: null, input: [], output: [], streaming: null, retrieval: [] },
   ];
   // problems are {config, code, count} (codes: configs.capped, config.unreadable, config.too_large, config.not_utf8, config.yaml_error, config.not_a_mapping, flows.dropped, flows.capped, main_model.dropped);
   // an unreadable config is still listed, with empty lists and nulls
-  if (mode === 'problem') configs.push({ id: 'lab-broken', main_model: null, input: [], output: [], streaming: null, retrieval: [] });
+  if (mode === 'problem') configs.push({ id: 'demo-broken', main_model: null, input: [], output: [], streaming: null, retrieval: [] });
   const problems =
     mode === 'problem'
       ? [
-          { config: 'lab-broken', code: 'config.yaml_error', count: null },
-          { config: 'lab-input-output', code: 'flows.dropped', count: 2 },
+          { config: 'demo-broken', code: 'config.yaml_error', count: null },
+          { config: 'demo-input-output', code: 'flows.dropped', count: 2 },
         ]
       : [];
   return { configs, problems };
@@ -85,7 +85,7 @@ function stories() {
     out.push({ name, id: `sbx-${hex4(name)}${hex4(`${name}x`)}`, steps });
   }
   // the ones that exist now
-  out.push({ name: 'lab-shell-01', id: 'sbx-c0ffee01a1b2', steps: [[20 * 3600, 'present', 'Ready', null]] });
+  out.push({ name: 'demo-shell-01', id: 'sbx-c0ffee01a1b2', steps: [[20 * 3600, 'present', 'Ready', null]] });
   out.push({
     name: 'dd-create-9c1e',
     id: 'sbx-9c1e00ab12cd',
@@ -225,24 +225,24 @@ export const WAVE4_GAUGES = {
 
 // ------------------------------------------------------------------------------------------------ flare
 export const FLARE_MODES = ['default', 'mixed', 'none'];
-/** The targets: [name, chip, family, hosts, modes]. Generic names: a local GPU box, a remote one, four single Sparks and the four together. */
+/** The targets: [name, chip, family, hosts, modes]. Generic names: a local GPU box, a remote one, four single nodes and the four together. */
 export const FLARE_TARGETS = [
   ['local', 'sm120', 'gb202', 'local', 'tp1 tp2'],
   ['gpu-box', 'sm120', 'gb202', 'gpu-box', 'tp1'],
-  ['spark-a', 'sm121', 'gb10', 'spark-a', 'tp1'],
-  ['spark-b', 'sm121', 'gb10', 'spark-b', 'tp1'],
-  ['spark-c', 'sm121', 'gb10', 'spark-c', 'tp1'],
-  ['spark-d', 'sm121', 'gb10', 'spark-d', 'tp1'],
-  ['spark-all', 'sm121', 'gb10', 'spark-a spark-b spark-c spark-d', 'tp4'],
+  ['node-a', 'sm121', 'gb10', 'node-a', 'tp1'],
+  ['node-b', 'sm121', 'gb10', 'node-b', 'tp1'],
+  ['node-c', 'sm121', 'gb10', 'node-c', 'tp1'],
+  ['node-d', 'sm121', 'gb10', 'node-d', 'tp1'],
+  ['node-all', 'sm121', 'gb10', 'node-a node-b node-c node-d', 'tp4'],
 ];
 /** The state of each target by dev mode: serving | loading | busy | absent | stopped | failed | unknown. */
 export function flareStates(mode = 'default') {
   if (mode === 'none') return Object.fromEntries(FLARE_TARGETS.map(([t]) => [t, 'absent']));
-  if (mode === 'mixed') return { local: 'serving', 'gpu-box': 'failed', 'spark-a': 'busy', 'spark-b': 'absent', 'spark-c': 'stopped', 'spark-d': 'unknown', 'spark-all': 'loading' };
-  return { local: 'serving', 'gpu-box': 'loading', 'spark-a': 'busy', 'spark-b': 'busy', 'spark-c': 'busy', 'spark-d': 'busy', 'spark-all': 'serving' };
+  if (mode === 'mixed') return { local: 'serving', 'gpu-box': 'failed', 'node-a': 'busy', 'node-b': 'absent', 'node-c': 'stopped', 'node-d': 'unknown', 'node-all': 'loading' };
+  return { local: 'serving', 'gpu-box': 'loading', 'node-a': 'busy', 'node-b': 'busy', 'node-c': 'busy', 'node-d': 'busy', 'node-all': 'serving' };
 }
-export const FLARE_PACKAGES = { local: 2, 'gpu-box': 1, 'spark-a': 1, 'spark-b': 0, 'spark-c': 1, 'spark-d': 1, 'spark-all': 1 };
-const FLARE_MODELS = { local: ['example-27b-fp8', 262144], 'spark-all': ['example-glm-flash', 524288] };
+export const FLARE_PACKAGES = { local: 2, 'gpu-box': 1, 'node-a': 1, 'node-b': 0, 'node-c': 1, 'node-d': 1, 'node-all': 1 };
+const FLARE_MODELS = { local: ['example-27b-fp8', 262144], 'node-all': ['example-large', 524288] };
 
 /** The status components of Flare in the adapter's shape (flare.rs `describe`): one `flare @ <target>` per target. */
 export function flareComponents(mode = 'default') {
@@ -253,7 +253,7 @@ export function flareComponents(mode = 'default') {
     const pk = FLARE_PACKAGES[t];
     const [model, ctx] = FLARE_MODELS[t] ?? ['example-27b-fp8', 262144];
     const head = `${chip} ${fam} (${hosts}), modes ${modes}`;
-    const image = st === 'failed' || t === 'spark-b' ? 'image not loaded' : 'image lab/flare:902c88e loaded';
+    const image = st === 'failed' || t === 'node-b' ? 'image not loaded' : 'image demo/flare:902c88e loaded';
     let state = 'absent',
       detail;
     if (st === 'serving') {
@@ -274,7 +274,7 @@ export function flareComponents(mode = 'default') {
       state = 'unknown';
       detail = `${head} · check failed: ssh timed out`;
     } else detail = `${head} · container absent · ${image} · ${pk} package(s) · GPU free`;
-    comps.push({ kind: 'container', name: `flare @ ${t}`, state, image: st === 'absent' || st === 'unknown' ? null : 'lab/flare:902c88e', detail });
+    comps.push({ kind: 'container', name: `flare @ ${t}`, state, image: st === 'absent' || st === 'unknown' ? null : 'demo/flare:902c88e', detail });
   }
   return comps;
 }
@@ -283,18 +283,18 @@ export const flareServing = (mode = 'default') => FLARE_TARGETS.map(([t]) => t).
 
 /** Per-second rate of each Flare counter by target (for the series route: `COUNTER_RATE` takes a function of the labels). */
 export const FLARE_RATES = {
-  'flare.generated_total': (l) => ({ local: 31, 'spark-all': 64 })[l.target] ?? 12,
-  'flare.prefill_total': (l) => ({ local: 150, 'spark-all': 340 })[l.target] ?? 60,
-  'flare.cache_reused_total': (l) => ({ local: 85, 'spark-all': 190 })[l.target] ?? 30,
-  'flare.requests_completed_total': (l) => ({ local: 0.04, 'spark-all': 0.06 })[l.target] ?? 0.02, // slow: shown per minute
-  'flare.requests_failed_total': (l) => ({ local: 0.0015, 'spark-all': 0 })[l.target] ?? 0,
+  'flare.generated_total': (l) => ({ local: 31, 'node-all': 64 })[l.target] ?? 12,
+  'flare.prefill_total': (l) => ({ local: 150, 'node-all': 340 })[l.target] ?? 60,
+  'flare.cache_reused_total': (l) => ({ local: 85, 'node-all': 190 })[l.target] ?? 30,
+  'flare.requests_completed_total': (l) => ({ local: 0.04, 'node-all': 0.06 })[l.target] ?? 0.02, // slow: shown per minute
+  'flare.requests_failed_total': (l) => ({ local: 0.0015, 'node-all': 0 })[l.target] ?? 0,
 };
 /** The counter points of the metrics snapshot for the serving targets. */
 export function flareCounterPoints(mode, P) {
   const out = [];
   for (const t of flareServing(mode)) {
     const L = { target: t };
-    const base = t === 'spark-all' ? 3 : 1;
+    const base = t === 'node-all' ? 3 : 1;
     out.push(
       P('flare.generated_total', 182400 + base * 1000, 'tokens', L),
       P('flare.prefill_total', 912000 + base * 1000, 'tokens', L),
@@ -302,7 +302,7 @@ export function flareCounterPoints(mode, P) {
       P('flare.requests_completed_total', 412 + base, '1', L),
       P('flare.requests_failed_total', t === 'local' ? 3 : 0, '1', L),
       P('flare.active_requests', base + 1, '1', L),
-      P('flare.pending_requests', t === 'spark-all' ? 1 : 0, '1', L),
+      P('flare.pending_requests', t === 'node-all' ? 1 : 0, '1', L),
       P('flare.draft_acceptance', 0.71, 'ratio', L),
       P('flare.max_model_len', FLARE_MODELS[t]?.[1] ?? 262144, 'tokens', L),
     );
@@ -317,7 +317,7 @@ const AUDIT_SYSTEMS = [
   ['switchyard', 26, ['config.apply routes', 'config.rollback routes', 'action restart', 'action dry_run_config']],
   ['dynamo', 14, ['action up', 'action down', 'action restart', 'params']],
   ['relay', 9, ['config.apply plugins', 'action restart']],
-  ['guardrails', 12, ['action check', 'config.apply lab-input-output']],
+  ['guardrails', 12, ['action check', 'config.apply demo-input-output']],
   ['openshell', 6, ['action delete_sandbox', 'action list_sandboxes']],
   ['dcgm', 7, ['action diag', 'action diag_level2']],
   ['aiperf', 8, ['action profile']],

@@ -15,10 +15,10 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const GIB = 1073741824;
 
 // ------------------------------------------------------------------------------------------------ fleet
-const MAX_Q = 'NVIDIA RTX PRO 6000 Blackwell Max-Q';
-const WS = 'NVIDIA RTX PRO 6000 Blackwell Workstation';
-const R5090 = 'NVIDIA GeForce RTX 5090';
-const GB10 = 'NVIDIA GB10';
+const MAX_Q = 'NVIDIA Example GPU A';
+const WS = 'NVIDIA Example GPU B';
+const R5090 = 'NVIDIA Example GPU C';
+const GB10 = 'NVIDIA Example GPU D';
 /** The profile of a card: power limit (W), memory (GiB). */
 const CARD = { [MAX_Q]: { limit: 300, gib: 96 }, [WS]: { limit: 600, gib: 96 }, [R5090]: { limit: 575, gib: 32 }, [GB10]: { limit: 140, gib: 119 } };
 
@@ -140,17 +140,17 @@ export function dcgmExtraEvents(now) {
 }
 
 // ------------------------------------------------------------------------------------------------ Switchyard keys of 9.14
-export const SY_MODELS = ['nemotron-lightning', 'qwen3.8-27b-1m', 'qwen3.8-flash-next', 'glm-5.3-flash-fp4-local'];
+export const SY_MODELS = ['small-model', 'example-27b', 'mid-model', 'large-model'];
 const SY_ROUTES = [
   ['auto-local', 412],
-  ['direct-lightning', 96],
+  ['direct-small', 96],
   ['direct-27b', 21],
-  ['auto-flashnext', 8],
+  ['auto-mid', 8],
 ];
 /** `sy.route.calls` counts the calls among the newest routing records (a window label says how many); the rest are the 9.14 keys. */
 export function switchyardWave2Points(wob) {
   const P = (key, value, unit = '', labels = {}) => ({ key, value, unit, labels });
-  const lat = { 'nemotron-lightning': [380, 2900], 'qwen3.8-27b-1m': [1250, 9800], 'qwen3.8-flash-next': [610, 4100], 'glm-5.3-flash-fp4-local': [920, 7200] };
+  const lat = { 'small-model': [380, 2900], 'example-27b': [1250, 9800], 'mid-model': [610, 4100], 'large-model': [920, 7200] };
   const out = [...SY_ROUTES.map(([route, n]) => P('sy.route.calls', n, '1', { route, window: 'last_500_records' }))];
   SY_MODELS.forEach((model, i) => {
     out.push(
@@ -174,29 +174,29 @@ export function switchyardWave2Points(wob) {
   );
   // decision source -> target (no route label: the contract lists source and target only)
   for (const [source, target] of [
-    ['heuristic', 'nemotron-lightning'],
-    ['heuristic', 'qwen3.8-27b-1m'],
-    ['judge', 'nemotron-lightning'],
-    ['judge', 'qwen3.8-27b-1m'],
-    ['judge', 'qwen3.8-flash-next'],
-    ['cache', 'nemotron-lightning'],
+    ['heuristic', 'small-model'],
+    ['heuristic', 'example-27b'],
+    ['judge', 'small-model'],
+    ['judge', 'example-27b'],
+    ['judge', 'mid-model'],
+    ['cache', 'small-model'],
   ])
     out.push(P('sy.decisions_total', 300, '1', { source, target }));
   return out;
 }
 export const SY_COUNTER_RATE = {
-  'sy.model.calls': (l) => ({ 'nemotron-lightning': 0.36, 'qwen3.8-27b-1m': 0.07, 'qwen3.8-flash-next': 0.03, 'glm-5.3-flash-fp4-local': 0.012 })[l.model] ?? 0.01,
-  'sy.model.errors_total': (l) => ({ 'nemotron-lightning': 0.0012, 'qwen3.8-27b-1m': 0.0035, 'qwen3.8-flash-next': 0.0002, 'glm-5.3-flash-fp4-local': 0.0006 })[l.model] ?? 0,
+  'sy.model.calls': (l) => ({ 'small-model': 0.36, 'example-27b': 0.07, 'mid-model': 0.03, 'large-model': 0.012 })[l.model] ?? 0.01,
+  'sy.model.errors_total': (l) => ({ 'small-model': 0.0012, 'example-27b': 0.0035, 'mid-model': 0.0002, 'large-model': 0.0006 })[l.model] ?? 0,
   'sy.fallbacks_total': (l) => (l.reason === 'context_window' ? 0.004 : 0.0007),
   'sy.client_responses_total': (l) => ({ ok: 0.38, error: 0.003, cancelled: 0.01, timeout: 0.0008 })[l.outcome] ?? 0.001,
   'sy.decisions_total': (l) =>
     ({
-      'heuristic|nemotron-lightning': 0.21,
-      'heuristic|qwen3.8-27b-1m': 0.035,
-      'judge|nemotron-lightning': 0.06,
-      'judge|qwen3.8-27b-1m': 0.04,
-      'judge|qwen3.8-flash-next': 0.015,
-      'cache|nemotron-lightning': 0.05,
+      'heuristic|small-model': 0.21,
+      'heuristic|example-27b': 0.035,
+      'judge|small-model': 0.06,
+      'judge|example-27b': 0.04,
+      'judge|mid-model': 0.015,
+      'cache|small-model': 0.05,
     })[`${l.source}|${l.target}`] ?? 0.01,
 };
 
@@ -249,7 +249,7 @@ export function dynamoLogEvents(now, count = 140) {
     ['worker', 'ERROR', 'request aborted: client closed the connection after 12 tokens'],
     ['frontend', 'ERROR', 'upstream worker did not answer within 30 s: retrying on another worker'],
     ['frontend', 'DEBUG', 'health check ok (1 worker registered)'],
-    ['worker', 'INFO', 'authorization: Bearer [REDACTED] accepted for model unsloth/Qwen3.8-27B-NVFP4'],
+    ['worker', 'INFO', 'authorization: Bearer [REDACTED] accepted for model unsloth/Example-27B-NVFP4'],
     ['frontend', 'WARN', 'GET /<img src=x onerror=alert(1)> 404 (shown as text, never as markup)'],
   ];
   const out = [];

@@ -1,4 +1,4 @@
-# NeMo Evaluator: knowledge-lightning on aitop/nemotron-lightning
+# NeMo Evaluator: knowledge-lightning on airig/nemotron-lightning
 
 state: succeeded · router http://127.0.0.1:4000 · nel 0.3.0
 
