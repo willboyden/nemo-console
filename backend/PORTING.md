@@ -959,8 +959,8 @@ E2E at lock (`E2E_BACKEND=rust`): the overview, audit and settings pages render;
   (`parity/startup.mjs`), one more entry in the shared aggregates. Three Rust-only routes (`"rust_only": "D-45"`):
   `GET /systems/{id}/decision-log` (viewer), `GET /systems/{id}/decision-evals` (viewer), `POST /systems/{id}/decide`
   (admin); every other system answers 404. `assets/openapi.json` gains their entries by hand, the four
-  `global.openapi.*` pins exactly those three paths. `services::audit::CONTENT_KEYS` gains `state` and `questions`, so
-  the audit row of a decision holds sizes, never text. Tests: `tests/decision_adapter.rs`.
+  `global.openapi.*` pins exactly those three paths. `services::audit::summarize_request` gives
+  that route an allowlist, so the audit row of a decision holds sizes and labels, never text. Tests: `tests/decision_adapter.rs`.
 - **Test-only (workstream B):** in the DCGM `post_apply` restart test the fake upstream answers 503 instead of refusing the
   connection.
 - **Moot since A-7 (the private copies are deleted):** workstream B's "alias expansion over 1,000,000 nodes raises

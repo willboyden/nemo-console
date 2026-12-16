@@ -1034,7 +1034,7 @@ Routes (Rust-only, PORTING.md D-45; every other system answers 404):
   [{name, count}], latency: {p50, p95, p99, max} | null, engine: {p50, p95, p99, max} | null, series: [{ts, count,
   errors, p50_ms|null, p95_ms|null, answers, low}], confidence: {bins: 20, by_type: {choice: [20 counts], noul: [...],
   score: [...]}}, questions: [{id, purpose, type, count, mean_p_top|null, low, picked: [{name, count}, ...at most 8]}, ...at
-  most 40], rows: [record, newest first], covered_from}`. `covered_from` is null unless `truncated`: then the time of the oldest decision read. `low` = answers whose top probability is under 0.7. Bin i of 20 holds
+  most 40], rows: [record, newest first], covered_from}`. `covered_from` is null unless `truncated`: then the time of the oldest decision read. A row carries at most 16 answers (`questions` says how many were asked). One read at a time, its answer served for 4 s. `low` = answers whose top probability is under 0.7. Bin i of 20 holds
   `i/20 <= p_top < (i+1)/20` (the last one includes 1). `clients` and `purposes` cover the whole window, unfiltered.
   `series` holds every bucket of the window (60 s, 900 s, 7,200 s), empty ones with count 0. A missing record directory
   is an empty answer, not an error.
@@ -1046,7 +1046,7 @@ Routes (Rust-only, PORTING.md D-45; every other system answers 404):
   answers, usage, trace_id, engine_ms, total_ms}`; `answers` is the engine's own object: `{id: {choice, probabilities:
   {option: p}, confidence}}`, `{id: {noul, probabilities: {yes: p, no: p}, confidence}}`, `{id: {score, probabilities: {"0": p, ...},
   confidence, legend: {"0": text, ...}}}`. 422 `invalid_request` (1 to 64 questions, ids of 1 to 80 characters, known types), 502
-  `decide_failed` with the engine's message, 503 `not_running`. Proxied, never stored, never audited beyond the route.
+  `decide_failed` with the engine's message, 503 `not_running`. Proxied to a loopback address only, never stored; the audit row is an allowlist (sizes, layout, purpose label, a count of unknown fields).
 
 Metric keys: `dec.up`, `dec.in_flight`, `dec.requests_total`, `dec.errors_total`, `dec.answers_total{type}`,
 `dec.input_tokens_total`, `dec.records_dropped_total`, `dec.card_free_mib{card}`. Actions: `up` (disruptive, background,

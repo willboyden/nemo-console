@@ -180,6 +180,8 @@ function evaluatorCross(root, report) {
 
 // Switchyard routes (also the Relay plugin's copy): llm clients, targets and routes that name each other.
 const targetRef = (help) => str({ ref: 'targets', help });
+// A classifier may ask an LLM target or, since Switchyard 0.4.0, a decision model.
+const judgeRef = (help) => str({ ref: 'targets', orRef: 'decision_targets', help });
 const any = (help) => ({ t: 'any', help }); // shown in the Form, not checked here (the dry-run decides)
 /** switchyard.rs base_url_problem, conservatively: only what is certain without a full URL parser. */
 export function baseUrlProblem(v) {
@@ -200,13 +202,29 @@ const switchyardSchema = map(
     llm_clients: dict(map({ base_url: str({ check: baseUrlProblem, help: 'loopback or an in-network service name (http or https)' }) }, { closed: false, required: ['base_url'] }), {
       what: 'llm client',
     }),
+    decision_clients: dict(
+      map(
+        { endpoint: str({ check: (v) => baseUrlProblem(v)?.replaceAll('base_url', 'endpoint') ?? null, help: 'loopback or an in-network service name (http or https)' }) },
+        { closed: false, required: ['endpoint'] },
+      ),
+      {
+        what: 'decision client',
+      },
+    ),
+    decision_targets: dict(
+      map({ decision_client: str({ ref: 'decision_clients', help: 'one of the [decision_clients.*] blocks' }), id: any('the model id sent to it') }, { closed: false, required: ['decision_client'] }),
+      {
+        what: 'decision target',
+      },
+    ),
     targets: dict(map({ llm_client: str({ ref: 'llm_clients', help: 'one of the [llm_clients.*] blocks' }), id: any('the model id sent upstream') }, { closed: false, required: ['llm_client'] }), {
       what: 'target',
     }),
     routes: dict(
       map(
         {
-          classifier: map({ target: targetRef('the judge target') }, { closed: false }),
+          classifier: map({ target: judgeRef('the judge: a [targets.*] or [decision_targets.*] entry') }, { closed: false }),
+          classifier_target: judgeRef('the judge: a [targets.*] or [decision_targets.*] entry'),
         },
         { closed: false, pattern: [[/^(?:target|.+_target)$/, targetRef('one of the [targets.*] entries')]] },
       ),
@@ -436,7 +454,7 @@ export function checkSchema(schema, root, report) {
         return;
       }
       if (spec.ref) {
-        const keys = refKeys(spec.ref);
+        const keys = spec.orRef ? [...refKeys(spec.ref), ...refKeys(spec.orRef)] : refKeys(spec.ref);
         if (!keys.includes(v)) {
           const near = closest(v, keys);
           report('error', `${where(path)}'${v}' is not a defined [${spec.ref}.*] entry${near ? ` (did you mean '${near}'?)` : ''}`, at, path);
@@ -461,8 +479,8 @@ export function choicesFor(spec, root) {
   if (!spec || spec.t !== 'str') return null;
   if (spec.choices) return spec.choices;
   if (spec.ref) {
-    const t = entryOf(root, spec.ref)?.node;
-    return t?.kind === 'map' ? t.entries.map((e) => e.key) : null;
+    const lists = [spec.ref, spec.orRef].map((r) => r && entryOf(root, r)?.node).filter((t) => t?.kind === 'map');
+    return lists.length ? lists.flatMap((t) => t.entries.map((e) => e.key)) : null;
   }
   return null;
 }

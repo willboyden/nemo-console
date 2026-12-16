@@ -170,3 +170,14 @@ test('0.9.0 audit: keys named like Object.prototype members are unknown keys, no
   checkConfig({ system: 'x', file: 'y', format: 'yaml', text: `${' '.repeat(200000)}x\n` + 'k: v \n'.repeat(40000) });
   assert.ok(Date.now() - t0 < 2000, `took ${Date.now() - t0} ms`);
 });
+
+test('switchyard: a classifier may name a decision target (0.4.0), and only a classifier may', async () => {
+  const { checkConfig } = await import('../js/cfg-checks.js');
+  const toml = (endpoint, judge, capable = 'a') =>
+    `[llm_clients.r]\nbase_url = "http://litellm:4000/v1"\n[decision_clients.d]\nformat = "system_one"\nendpoint = "${endpoint}"\n[decision_targets.judge]\nid = "m"\ndecision_client = "d"\n[targets.a]\nid = "a"\nllm_client = "r"\n[routes.x]\nid = "x"\ncapable_target = "${capable}"\n[routes.x.classifier]\ntarget = "${judge}"\n[routes.x.classifier.decision]\ncutoff = 0.5\nchoices = [\n  { id = "capable", description = "c" },\n  { id = "efficient", description = "e" },\n]\n`;
+  const errs = (text) => checkConfig({ system: 'switchyard', file: 'routes', format: 'toml', text }).diagnostics.filter((d) => d.severity === 'error');
+  assert.deepEqual(errs(toml('http://decision:8000/v1/systemone', 'judge')), []);
+  assert.equal(errs(toml('http://decision:8000/v1/systemone', 'nope')).length, 1);
+  assert.equal(errs(toml('http://decision:8000/v1/systemone', 'judge', 'judge')).length, 1);
+  assert.match(errs(toml('https://decisions.example.com/x', 'judge'))[0].message, /endpoint/);
+});

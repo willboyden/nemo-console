@@ -15,6 +15,10 @@ implemented / verified-live / unverified defined in the README.
   timings and trace id, and an escalation explorer: the share of answers below a confidence threshold. **Where to use
   it:** ten places in an agent stack, each with a request to try, and the operator's own measurements when there are
   any. The records hold metadata only, never the text that was judged.
+- **Config editor: Switchyard 0.4.0's decision judges.** Both checkers know `[decision_clients.*]` and
+  `[decision_targets.*]`, hold a decision endpoint to the same loopback-or-service-name rule as every upstream address,
+  and let only a classifier name a decision model. The authoritative dry run passes a placeholder for each key variable
+  the file names, never a real value: 0.4.0 refuses to load a file whose variables are unset.
 - **Relay runtime** (addendum 9.17, Relay 0.11). **Gateway resources** on the Capture tab: the gateway process's CPU, memory (resident and cgroup), threads and open files, disk I/O, the filesystem its event files sit on, pressure and limit events, and the Switchyard plugin's routing requests, failures, overhead p95 and tokens/s, over 1 h, 24 h or 7 d. Read from Prometheus with fixed queries (new `relay.gw_*`, `relay.route_*`, `relay.atof_fs_*` metric keys) when Relay's `resource_metrics` component runs; its freshness comes from the samples in the event log, and the capture matrix gains its row. **Runtime diagnostics** (admins only, `/systems/relay/diagnostics`): totals, failures per component, recent events (codes only, never event detail), loss counters and recorder memory, read through `nemo-relay diagnostics`; cross-site requests are refused before anything runs.
 - **Charts, wave 4** (addendum 9.16). **NeMo Guardrails:** each config's rail pipeline (input rails, main model, output
   rails, streaming; flow names only, from `/systems/guardrails/rails`), a probe matrix over check runs (expected vs

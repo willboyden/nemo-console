@@ -37,7 +37,7 @@ use crate::api::bodies::RawBody;
 use crate::api::pyjson::{JsonFail, loads};
 use crate::container::AppState;
 use crate::domain::models::SystemId;
-use crate::services::audit::summarize_body;
+use crate::services::audit::summarize_request;
 use crate::services::auth::{Principal, PrincipalRole};
 use crate::services::common::redact;
 use crate::services::errors::ApiError;
@@ -1140,7 +1140,7 @@ pub async fn handle_in(
             && content_type.as_deref().unwrap_or("").contains("json")
         {
             match loads(&capture.bytes) {
-                Ok(doc) => summarize_body(&doc.to_value()),
+                Ok(doc) => summarize_request(&path, &doc.to_value()),
                 Err(JsonFail::TooDeep) => {
                     // Python's `_audit` catches ValueError only: the RecursionError escapes the middleware after
                     // the answer was sent (uvicorn logs it) and no row is written

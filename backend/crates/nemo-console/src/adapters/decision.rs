@@ -7,6 +7,7 @@
 //! read from the gateway's metadata-only records (`decision_log`).
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Instant;
 
@@ -27,6 +28,7 @@ use crate::domain::models::{
     SystemId, SystemStatus, ValidationResult, now_ts,
 };
 use crate::services::common::{contained, redact, sha256_hex};
+use crate::services::settings::validate_url;
 use crate::services::{plumbing as wsb, pystr};
 
 pub const LABEL: &str = "Nemotron Decision";
@@ -135,10 +137,19 @@ pub struct StartRun {
     pub output: String,
 }
 
+/// The last answers of the decision log, by query.
+type LogCache = Vec<(Query, Instant, Value)>;
+
 struct Inner {
     ctx: AdapterContext,
-    /// Held across the launcher call: one `status-json` at a time, everyone else waits for its answer.
-    cache: tokio::sync::Mutex<Option<(Instant, Probe)>>,
+    /// Held across the launcher call: one `status-json` at a time, everyone else waits for its answer. The number is
+    /// the value of `changes` the report was taken at: a later one makes it stale.
+    cache: tokio::sync::Mutex<Option<(Instant, u64, Probe)>>,
+    changes: AtomicU64,
+    /// Held across a read: one read of the records at a time for this page, the others take its answer.
+    log_cache: tokio::sync::Mutex<LogCache>,
+    /// Hosts `urls.decision` may name: the text to judge is sent there.
+    allowed_hosts: Vec<String>,
     ttl: Mutex<f64>,
     start: Mutex<Option<StartRun>>,
 }
@@ -187,7 +198,9 @@ impl Inner {
     async fn probe(&self) -> Probe {
         let ttl = *lock(&self.ttl);
         let mut slot = self.cache.lock().await;
-        if let Some((at, p)) = slot.as_ref()
+        let changes = self.changes.load(Ordering::SeqCst);
+        if let Some((at, seen, p)) = slot.as_ref()
+            && *seen == changes
             && at.elapsed().as_secs_f64() < ttl
         {
             return p.clone();
@@ -214,12 +227,13 @@ impl Inner {
                 ..Probe::default()
             }
         };
-        *slot = Some((Instant::now(), p.clone()));
+        *slot = Some((Instant::now(), changes, p.clone()));
         p
     }
 
-    async fn forget(&self) {
-        *self.cache.lock().await = None;
+    /// The next probe runs the launcher again. Never waits: a start must not hang on a probe that is under way.
+    fn forget(&self) {
+        self.changes.fetch_add(1, Ordering::SeqCst);
     }
 
     fn starting(&self) -> Option<StartRun> {
@@ -376,16 +390,46 @@ pub fn parse_gateway_metrics(text: &str) -> Vec<MetricPoint> {
         .collect()
 }
 
+/// Marks the background start as finished however its task ends (a panic included): a slot left open would refuse
+/// every later start.
+struct Finish(Arc<Inner>, Option<CommandResult>);
+
+impl Drop for Finish {
+    fn drop(&mut self) {
+        if let Some(s) = lock(&self.0.start).as_mut() {
+            s.finished = Some(now_ts());
+            match &self.1 {
+                Some(r) => {
+                    let out = format!("{}\n{}", r.stdout, r.stderr);
+                    s.ok = Some(r.returncode == 0);
+                    s.output = pystr::head(&redact(pystr::strip(&out)), 20_000).to_owned();
+                }
+                None => {
+                    s.ok = Some(false);
+                    "the start was interrupted".clone_into(&mut s.output);
+                }
+            }
+        }
+        self.0.forget();
+    }
+}
+
 pub struct DecisionAdapter {
     inner: Arc<Inner>,
 }
 
+/// How long one answer of the decision log serves every viewer.
+pub const LOG_TTL: f64 = 4.0;
+
 impl DecisionAdapter {
     #[must_use]
-    pub fn new(ctx: AdapterContext) -> Self {
+    pub fn new(ctx: AdapterContext, allowed_hosts: &[String]) -> Self {
         DecisionAdapter {
             inner: Arc::new(Inner {
                 ctx,
+                allowed_hosts: allowed_hosts.to_vec(),
+                changes: AtomicU64::new(0),
+                log_cache: tokio::sync::Mutex::new(Vec::new()),
                 cache: tokio::sync::Mutex::new(None),
                 ttl: Mutex::new(STATUS_TTL),
                 start: Mutex::new(None),
@@ -424,7 +468,7 @@ impl DecisionAdapter {
         ))
     }
 
-    async fn start_up(&self, card: &str, t0: Instant) -> ActionResult {
+    fn start_up(&self, card: &str, t0: Instant) -> ActionResult {
         {
             let mut slot = lock(&self.inner.start);
             if slot.as_ref().is_some_and(|s| s.finished.is_none()) {
@@ -438,21 +482,16 @@ impl DecisionAdapter {
                 output: String::new(),
             });
         }
-        self.inner.forget().await;
-        let inner = Arc::clone(&self.inner);
+        self.inner.forget();
+        let mut finish = Finish(Arc::clone(&self.inner), None);
         let card_arg = card.to_owned();
         tokio::spawn(async move {
             let task = async {
-                let r = inner.run(&["up", &card_arg], UP_TIMEOUT).await;
-                let out = format!("{}\n{}", r.stdout, r.stderr);
-                if let Some(s) = lock(&inner.start).as_mut() {
-                    s.finished = Some(now_ts());
-                    s.ok = Some(r.returncode == 0);
-                    s.output = pystr::head(&redact(pystr::strip(&out)), 20_000).to_owned();
-                }
-                inner.forget().await;
+                let r = finish.0.run(&["up", &card_arg], UP_TIMEOUT).await;
+                finish.1 = Some(r);
             };
             contained("decision start", task).await;
+            drop(finish);
         });
         done(
             t0,
@@ -826,11 +865,11 @@ impl SystemAdapter for DecisionAdapter {
                 if !CARDS.contains(&card) {
                     return Ok(done(t0, false, "card must be ws or maxq"));
                 }
-                Ok(self.start_up(card, t0).await)
+                Ok(self.start_up(card, t0))
             }
             "down" => {
                 let r = self.inner.run(&["down"], 120.0).await;
-                self.inner.forget().await;
+                self.inner.forget();
                 Ok(finish(r))
             }
             "probe" => Ok(finish(self.inner.run(&["probe"], 60.0).await)),
@@ -865,15 +904,23 @@ impl SystemAdapter for DecisionAdapter {
     }
 
     async fn decision_log(&self, query: Query) -> Result<Value, AdapterError> {
+        let mut cache = self.inner.log_cache.lock().await;
+        let ttl = LOG_TTL.min(*lock(&self.inner.ttl));
+        cache.retain(|(_, at, _)| at.elapsed().as_secs_f64() < ttl);
+        if let Some((_, _, v)) = cache.iter().find(|(q, _, _)| *q == query) {
+            return Ok(v.clone());
+        }
         let dir = self.inner.ctx.paths.get("decision_records_dir").cloned();
-        runviz::blocking(move || {
-            Ok(decision_log::read(
-                &dir.unwrap_or_default(),
-                &query,
-                now_ts(),
-            ))
+        let q = query.clone();
+        let v = runviz::blocking(move || {
+            Ok(decision_log::read(&dir.unwrap_or_default(), &q, now_ts()))
         })
-        .await
+        .await?;
+        if cache.len() >= 4 {
+            cache.remove(0);
+        }
+        cache.push((query, Instant::now(), v.clone()));
+        Ok(v)
     }
 
     async fn decision_evals(&self) -> Result<Value, AdapterError> {
@@ -887,6 +934,12 @@ impl SystemAdapter for DecisionAdapter {
             .and_then(|v| v.as_str().map(str::to_owned))
             .unwrap_or_else(|| "try-it".to_owned());
         let failed = |m: String| AdapterError::failed("DecideError", m);
+        // the text to judge goes to this address, so the rule the settings apply to every URL is applied here as well
+        if validate_url(&self.inner.base_url(), &self.inner.allowed_hosts).is_err() {
+            return Err(failed(
+                "urls.decision must be a plain http address on an allowed (loopback) host".into(),
+            ));
+        }
         let t0 = Instant::now();
         let rb = self
             .inner
@@ -913,6 +966,9 @@ impl SystemAdapter for DecisionAdapter {
             return Err(failed("the engine's answer is too large".into()));
         }
         let v = r.json().unwrap_or(Value::Null);
+        if r.status == 503 && v.get("error").and_then(|e| e.get("code")) == Some(&json!("busy")) {
+            return Err(failed("too many decisions at once: try again".into()));
+        }
         if matches!(r.status, 502 | 503) {
             return Err(AdapterError::FileNotFound(
                 "the engine behind the gateway does not answer: it is loading or stopped"
@@ -950,6 +1006,9 @@ impl SystemAdapter for DecisionAdapter {
 }
 
 /// Build the adapter (no configure hook).
-pub fn build(ctx: &AdapterContext, _cfg: &Settings) -> Result<AdapterRef, AdapterError> {
-    Ok(Arc::new(DecisionAdapter::new(ctx.clone())))
+pub fn build(ctx: &AdapterContext, cfg: &Settings) -> Result<AdapterRef, AdapterError> {
+    Ok(Arc::new(DecisionAdapter::new(
+        ctx.clone(),
+        &cfg.allowed_url_hosts,
+    )))
 }

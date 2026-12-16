@@ -30,6 +30,8 @@ pub const MAX_QUESTIONS: usize = 40;
 pub const MAX_PICKED: usize = 8;
 pub const MAX_NAMES: usize = 64;
 pub const MAX_ANSWERS: usize = 64;
+/// Answers returned per row (the row's `questions` says how many were asked): bounds the size of an answer.
+pub const ROW_ANSWERS: usize = 16;
 /// Bytes read per request over all day files, newest first (about 50,000 decisions).
 pub const MAX_BYTES: u64 = 24 * 1024 * 1024;
 /// A longer line is not a decision record.
@@ -47,7 +49,7 @@ pub static SLUG_RE: LazyLock<Regex> = LazyLock::new(|| full(r"[a-z0-9][a-z0-9._-
 static TRACE_RE: LazyLock<Regex> = LazyLock::new(|| full(r"[0-9a-f]{32}"));
 static MODEL_RE: LazyLock<Regex> = LazyLock::new(|| full(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,79}"));
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Query {
     pub window: String,
     pub client: Option<String>,
@@ -200,6 +202,7 @@ fn row(r: &Record) -> Value {
     let answers: Vec<Value> = r
         .answers
         .iter()
+        .take(ROW_ANSWERS)
         .map(|a| {
             let mut m = Map::new();
             m.insert("id".to_owned(), shown(&a.id));
@@ -361,7 +364,10 @@ pub fn read_capped(dir: &Path, q: &Query, now: f64, max_bytes: u64) -> Value {
         let Some(run) = &run else { break };
         let file = format!("decisions-{}.jsonl", &gmtime(day, true)[..8]);
         if left == 0 {
-            truncated |= run.file(&file).is_ok();
+            // only a file whose day reaches into the window was really missed
+            #[allow(clippy::cast_possible_truncation)]
+            let day_ends = ((day.floor() as i64).div_euclid(86_400) + 1) * 86_400;
+            truncated |= day_ends > from && run.file(&file).is_ok();
             continue;
         }
         let Some((bytes, cut)) = run.read_tail(&file, left) else {
@@ -432,8 +438,8 @@ pub fn read_capped(dir: &Path, q: &Query, now: f64, max_bytes: u64) -> Value {
             }
             rows.push(r);
             // lines are nearly in time order; keep a margin so the newest `limit` survive, then cut
-            if rows.len() >= MAX_ROWS * 4 {
-                newest(&mut rows, MAX_ROWS);
+            if rows.len() >= q.limit.min(MAX_ROWS) * 2 + 64 {
+                newest(&mut rows, q.limit.min(MAX_ROWS));
             }
         }
     }

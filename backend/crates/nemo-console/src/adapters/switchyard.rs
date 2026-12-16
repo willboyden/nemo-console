@@ -69,6 +69,9 @@ static LABEL_RE: LazyLock<regex::Regex> = LazyLock::new(|| re(r#"(\w+)="((?:[^"\
 static SAMPLE_RE: LazyLock<regex::Regex> =
     LazyLock::new(|| re(r"^([A-Za-z_:][A-Za-z0-9_:]*)(?:\{(.*)\})?\s+(\S+)(?:\s+\S+)?$"));
 static LINE_RE: LazyLock<regex::Regex> = LazyLock::new(|| re(r"line (\d+)"));
+/// A variable name that holds a credential (it becomes a `docker run --env` value with a placeholder).
+static KEY_ENV_RE: LazyLock<regex::Regex> =
+    LazyLock::new(|| re(r"\A[A-Z][A-Z0-9_]{0,60}(?:KEY|TOKEN)\z"));
 static INVALID_CFG_RE: LazyLock<regex::Regex> =
     LazyLock::new(|| re(r"^invalid server config \S+: "));
 static SERVICE_NAME_RE: LazyLock<regex::Regex> = LazyLock::new(|| re(r"^[a-z][a-z0-9_-]*$"));
@@ -814,6 +817,35 @@ fn py_str_opt(v: Option<&TomlVal>) -> String {
     v.map_or_else(|| "None".to_owned(), TomlVal::py_str)
 }
 
+/// The variables the config's clients read their keys from: `api_key_env` of every `[llm_clients.*]` and
+/// `[decision_clients.*]`, names that look like a credential's only, at most 16.
+#[must_use]
+pub fn key_env_names(raw: &[u8]) -> Vec<String> {
+    let Some(doc) = std::str::from_utf8(raw)
+        .ok()
+        .and_then(|s| crate::services::pytoml::loads(s).ok())
+    else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = Vec::new();
+    for table in ["llm_clients", "decision_clients"] {
+        let Some(clients) = doc.get(table).and_then(TomlVal::as_table) else {
+            continue;
+        };
+        for (_, c) in clients {
+            if let Some(TomlVal::Str(name)) = c.as_table().and_then(|c| c.get("api_key_env"))
+                && KEY_ENV_RE.is_match(name)
+            {
+                out.push(name.clone());
+            }
+        }
+    }
+    out.sort();
+    out.dedup();
+    out.truncate(16);
+    out
+}
+
 /// `SwitchyardAdapter.semantic_check(cfg)`.
 #[must_use]
 pub fn semantic_check(cfg: &Table) -> Vec<Diagnostic> {
@@ -828,6 +860,37 @@ pub fn semantic_check(cfg: &Table) -> Vec<Diagnostic> {
             d.push(diag(
                 Severity::Error,
                 format!("llm_client '{cname}': {why}"),
+                None,
+            ));
+        }
+    }
+    // Decision models as judges (Switchyard 0.4.0): their endpoint is an upstream address like a base_url, so the same
+    // containment rule applies; a classifier may name a decision target instead of an LLM target.
+    let (decision_clients, decision_targets) = (tbl("decision_clients"), tbl("decision_targets"));
+    for (cname, c) in decision_clients {
+        if let TomlVal::Table(c) = c
+            && let Some(why) = base_url_problem(c.get("endpoint"))
+        {
+            d.push(diag(
+                Severity::Error,
+                format!(
+                    "decision_client '{cname}': {}",
+                    why.replace("base_url", "endpoint")
+                ),
+                None,
+            ));
+        }
+    }
+    for (name, t) in decision_targets {
+        let TomlVal::Table(t) = t else { continue };
+        let client = t.get("decision_client");
+        if !matches!(client, Some(TomlVal::Str(s)) if decision_clients.contains_key(s)) {
+            d.push(diag(
+                Severity::Error,
+                format!(
+                    "decision target '{name}' uses decision_client '{}' which is not defined under [decision_clients]",
+                    py_str_opt(client)
+                ),
                 None,
             ));
         }
@@ -875,7 +938,9 @@ pub fn semantic_check(cfg: &Table) -> Vec<Diagnostic> {
             refs.push(("classifier.target".to_owned(), t));
         }
         for (field, rf) in refs {
-            let ok = matches!(rf, TomlVal::Str(s) if targets.contains_key(s));
+            let judge = field == "classifier.target" || field == "classifier_target";
+            let ok = matches!(rf, TomlVal::Str(s) if targets.contains_key(s)
+                || (judge && decision_targets.contains_key(s)));
             if !ok {
                 d.push(diag(
                     Severity::Error,
@@ -1629,7 +1694,7 @@ impl SwitchyardAdapter {
         ConfigFileSpec {
             id: "routes".into(),
             label: "Switchyard routes".into(),
-            description: "Route table, upstream LLM clients and targets for switchyard-server 0.3.0. Mounted \
+            description: "Route table, upstream LLM clients and targets for switchyard-server. Mounted \
                           read-only into the container, so a change needs a recreate."
                 .into(),
             display_path: "inference/switchyard/routes.toml".into(),
@@ -1655,7 +1720,7 @@ impl SwitchyardAdapter {
     /// Candidate goes over stdin into a throwaway, network-less, read-only container.
     async fn dry_run(&self, raw: &[u8]) -> (Vec<Diagnostic>, Option<String>) {
         let image = self.image().await;
-        let a = argv(&[
+        let mut a = argv(&[
             "docker",
             "run",
             "--rm",
@@ -1673,13 +1738,21 @@ impl SwitchyardAdapter {
             "64",
             "--memory",
             "256m",
+        ]);
+        // The server refuses to load a config whose `api_key_env` names an unset variable. The container gets a fixed
+        // placeholder for each, never the real value: a dry run calls nothing.
+        for name in key_env_names(raw) {
+            a.push("--env".to_owned());
+            a.push(format!("{name}=dry-run-placeholder"));
+        }
+        a.extend(argv(&[
             "--entrypoint",
             "switchyard-server",
             &image,
             "--config",
             "/dev/stdin",
             "--dry-run",
-        ]);
+        ]));
         let res: CommandResult = match self
             .ctx
             .runner

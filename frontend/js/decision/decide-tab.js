@@ -5,7 +5,7 @@ import { h } from '../dom.js';
 import { t } from '../i18n.js';
 import { describeError } from '../errors.js';
 import { fmtInt, fmtMs } from '../format.js';
-import { isAdmin } from '../app-context.js';
+import { isAdmin, store } from '../app-context.js';
 import { announce } from '../components/live.js';
 import { badge, btn, adminBtn, card, select } from '../components/ui.js';
 import { segPicker } from '../charts/controls.js';
@@ -14,10 +14,12 @@ import { LAYOUTS, TYPES, MAX_QUESTIONS, emptyDraft, emptyQuestion, freeId, parse
 import { pct, typeBadge, optionBars, pickedText, traceIdBlock } from './parts.js';
 
 const PURPOSE = 'console-decide'; // the label these requests carry in the decision log
-let draft = null;
+let draft = null,
+  draftKey = null; // the key the draft was typed under: another sign-in in the same tab does not inherit the text
 /** Put a preset into the form (the "Try it" button of the suggestions). */
 export function setDraft(request, layout) {
   draft = requestDraft(request, layout);
+  draftKey = store.get().apiKey;
 }
 
 let uid = 0;
@@ -32,6 +34,8 @@ const area = (value, onInput, attrs = {}) => h('textarea', { value, rows: 3, spe
 export const problemText = (p) => t(`decv.p_${p.code}`, { id: p.id ?? '', name: p.name ?? '', detail: p.detail ?? '' });
 
 export function decideTab(scope) {
+  if (draftKey !== store.get().apiKey) draft = null;
+  draftKey = store.get().apiKey;
   draft ||= emptyDraft();
   let view = 'form', // 'form' | 'json'
     raw = '',

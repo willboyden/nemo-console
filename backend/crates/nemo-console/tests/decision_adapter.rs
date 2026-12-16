@@ -29,7 +29,7 @@ use nemo_console::adapters::decision_log::{
 use nemo_console::config::settings_for_test;
 use nemo_console::container::{AppState, Overrides, build_container};
 use nemo_console::domain::models::{Danger, Health, Role, SystemId, now_ts};
-use nemo_console::services::audit::summarize_body;
+use nemo_console::services::audit::{summarize_body, summarize_request};
 use nemo_console::services::environ::Environ;
 use nemo_console::services::http::Http;
 use nemo_console::services::plumbing::gmtime;
@@ -319,21 +319,37 @@ fn a_decide_request_is_checked_before_anything_is_sent() {
 
 #[test]
 fn the_audit_row_of_a_decision_holds_sizes_only() {
-    let s = summarize_body(
-        &json!({"state": format!("{MARK} text"), "questions": {"q": {"instructions": MARK}}, "layout": "x"}),
+    const P: &str = "/api/v1/systems/decision/decide";
+    let s = summarize_request(
+        P,
+        &json!({"state": "0123456789", "questions": {"q": {"instructions": MARK}}, "layout": "state_sees_no_questions",
+            "purpose": "triage"}),
     );
     assert_eq!(
         s,
-        json!({"state": "[15 chars]", "questions": "[1 questions]", "layout": "x"})
+        json!({"state": "[10 chars]", "questions": "[1 questions]", "layout": "state_sees_no_questions",
+            "purpose": "triage"})
     );
-    let s = summarize_body(&json!({"state": {"doc": MARK}, "questions": MARK})).to_string();
-    assert!(!s.contains(MARK), "{s}");
+    // a refused request is audited too: whatever was sent in the wrong place must not be kept
+    let s = summarize_request(
+        P,
+        &json!({"State": MARK, MARK: 1, "state": [MARK], "questions": MARK, "layout": MARK, "purpose": format!("a {MARK}")}),
+    );
+    assert!(!s.to_string().contains(MARK), "{s}");
+    assert_eq!(s["unknown_fields"], 2);
+    assert!(summarize_request(P, &json!([MARK])).is_string());
+    // every other route keeps its rule
+    let other = json!({"params": {"state": "x"}, "content": "abc"});
+    assert_eq!(
+        summarize_request("/api/v1/settings", &other),
+        summarize_body(&other)
+    );
 }
 
 // ── the adapter ─────────────────────────────────────────────────────────────────────────────────
 
 fn adapter(runner: &Arc<FakeRunner>, url: &str, dir: &Path) -> Arc<DecisionAdapter> {
-    let a = DecisionAdapter::new(support::ctx(
+    let ctx = support::ctx(
         Arc::clone(runner),
         &[("decision", url)],
         &[
@@ -341,7 +357,8 @@ fn adapter(runner: &Arc<FakeRunner>, url: &str, dir: &Path) -> Arc<DecisionAdapt
             ("decision_records_dir", &dir.join("records")),
         ],
         &dir.join("state"),
-    ));
+    );
+    let a = DecisionAdapter::new(ctx, &["127.0.0.1".to_owned()]);
     a.set_status_ttl(0.0);
     Arc::new(a)
 }
@@ -749,5 +766,150 @@ fn the_openapi_entries_match_the_code() {
             p(r, m)["description"].as_str().unwrap().contains("9.18"),
             "{r}"
         );
+    }
+}
+
+// ── Switchyard's decision judge (0.4.0) in the config checks ────────────────────────────────────
+
+#[test]
+fn switchyard_checks_know_decision_judges() {
+    use nemo_console::adapters::switchyard::{key_env_names, semantic_check};
+    use nemo_console::services::pytoml::loads;
+    let toml = |endpoint: &str, judge: &str, dclient: &str| {
+        format!(
+            "[llm_clients.r]\nbase_url = \"http://litellm:4000/v1\"\napi_key_env = \"ROUTER_KEY\"\n\
+             [decision_clients.d]\nformat = \"system_one\"\nendpoint = \"{endpoint}\"\napi_key_env = \"DECISION_API_KEY\"\n\
+             [decision_targets.judge]\nid = \"m\"\ndecision_client = \"{dclient}\"\n\
+             [targets.a]\nid = \"a\"\nllm_client = \"r\"\n\
+             [routes.x]\nid = \"x\"\ntype = \"stage_router\"\ncapable_target = \"a\"\nefficient_target = \"a\"\n\
+             [routes.x.classifier]\ntarget = \"{judge}\"\n"
+        )
+    };
+    let errors = |t: String| -> Vec<String> {
+        semantic_check(&loads(&t).unwrap())
+            .into_iter()
+            .map(|d| d.message)
+            .collect()
+    };
+    let good = toml("http://decision:8000/v1/systemone", "judge", "d");
+    assert_eq!(errors(good.clone()), Vec::<String>::new());
+    assert_eq!(
+        key_env_names(good.as_bytes()),
+        ["DECISION_API_KEY", "ROUTER_KEY"]
+    );
+    let e = errors(toml(
+        "https://decisions.example.com/v1/systemone",
+        "judge",
+        "d",
+    ));
+    assert!(
+        e.len() == 1 && e[0].contains("decision_client 'd'") && !e[0].contains("base_url"),
+        "{e:?}"
+    );
+    assert!(
+        errors(toml("http://decision:8000/v1/systemone", "nope", "d"))[0]
+            .contains("classifier.target")
+    );
+    assert!(
+        errors(toml("http://decision:8000/v1/systemone", "judge", "zz"))[0]
+            .contains("decision target 'judge'")
+    );
+    // a decision model cannot answer a turn
+    let t = good.replace("capable_target = \"a\"", "capable_target = \"judge\"");
+    assert!(errors(t)[0].contains("capable_target"));
+    // only credential-like names reach the dry run's argv
+    let odd = "[llm_clients.a]\napi_key_env = \"LD_PRELOAD\"\n[llm_clients.b]\napi_key_env = \"X=1 --privileged KEY\"\n\
+               [llm_clients.c]\napi_key_env = 5\n";
+    assert_eq!(key_env_names(odd.as_bytes()), Vec::<String>::new());
+    assert_eq!(key_env_names(b"not toml ["), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_start_never_waits_for_a_probe_and_never_stays_open() {
+    let tmp = tempfile::tempdir().unwrap();
+    let r = FakeRunner::new();
+    let slow: support::Respond = Arc::new(|_| {
+        Box::pin(async {
+            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            Ok(ok(STOPPED))
+        })
+    });
+    r.on_prefix(&[L, "status-json"], slow);
+    r.on_prefix(&[L, "up"], with(|_| panic!("the launcher task dies")));
+    let a = adapter(&r, CLOSED, tmp.path());
+    let b = Arc::clone(&a);
+    let probe = tokio::spawn(async move { b.status().await });
+    tokio::time::sleep(std::time::Duration::from_millis(30)).await; // the probe holds the status lock now
+    let params = Map::new();
+    let up = a.run_action("up", &params);
+    let res = tokio::time::timeout(std::time::Duration::from_secs(2), up).await;
+    assert!(res.expect("waited for the probe").unwrap().ok);
+    for _ in 0..200 {
+        if a.last_start().unwrap().finished.is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let s = a.last_start().unwrap();
+    assert_eq!(
+        (s.ok, s.output.as_str()),
+        (Some(false), "the start was interrupted")
+    );
+    probe.abort();
+}
+
+#[tokio::test]
+async fn the_log_is_read_once_for_many_viewers_and_rows_are_bounded() {
+    let tmp = tempfile::tempdir().unwrap();
+    let rd = tmp.path().join("records");
+    std::fs::create_dir(&rd).unwrap();
+    let now = now_ts();
+    let many: Vec<Value> = (0..64)
+        .map(|i| json!({"id": format!("q{i}"), "type": "noul", "options": 2, "p_top": 0.9}))
+        .collect();
+    write_log(
+        &rd,
+        now,
+        &[rec(now - 1.0, "a", 200, 5.0, json!(many)).to_string()],
+    );
+    let a = adapter(&launcher(UP), CLOSED, tmp.path());
+    a.set_status_ttl(60.0);
+    let v = a.decision_log(query("1h")).await.unwrap();
+    assert_eq!(v["rows"][0]["answers"].as_array().unwrap().len(), 16);
+    assert_eq!(v["questions"].as_array().unwrap().len(), 40);
+    write_log(
+        &rd,
+        now,
+        &[rec(now - 0.5, "a", 200, 5.0, json!([])).to_string()],
+    );
+    assert_eq!(
+        a.decision_log(query("1h")).await.unwrap()["total"],
+        1,
+        "answered from the cache"
+    );
+    assert_eq!(
+        a.decision_log(query("24h")).await.unwrap()["total"],
+        2,
+        "another question reads again"
+    );
+}
+
+#[tokio::test]
+async fn the_text_is_never_sent_off_the_machine() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ask = check_request(
+        &json!({"state": "s", "questions": {"q": {"type": "noul", "instructions": "?"}}}),
+    )
+    .unwrap();
+    for url in [
+        "http://decisions.example.com",
+        "http://192.0.2.7:8037",
+        "http://127.0.0.1@evil.example:80",
+    ] {
+        let e = adapter(&launcher(UP), url, tmp.path())
+            .decide(ask.clone())
+            .await
+            .unwrap_err();
+        assert!(e.to_string().contains("urls.decision"), "{url}: {e}");
     }
 }

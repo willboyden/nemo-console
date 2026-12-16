@@ -238,6 +238,54 @@
         "what": "The judge: the target asked to grade each undecided turn. It is not a routing destination.",
         "change": "The new model grades the turns. A reasoning model that spends its budget thinking returns empty verdicts; a fast model with thinking off is the safe choice."
       },
+      "routes.*.classifier.decision": {
+        "what": "Switchyard 0.4.0: the question a decision model is asked when it is the judge (the target is a `[decision_targets.*]` entry). Without this table Switchyard asks its own default question. It cannot be combined with `base_threshold` or the other LLM judge settings."
+      },
+      "routes.*.classifier.decision.cutoff": {
+        "what": "The turn goes to the capable tier when the probability of the `apply_cutoff_to` option is above this (0–1).",
+        "change": "Raising it keeps more turns on the efficient tier; lowering it escalates more. The probability is not calibrated: choose it from labelled examples of your own."
+      },
+      "routes.*.classifier.decision.instructions": {
+        "what": "The question put to the decision model, next to the conversation.",
+        "change": "Every judged turn is asked the new question, so choose the cutoff again."
+      },
+      "routes.*.classifier.decision.apply_cutoff_to": {
+        "what": "The option whose probability is compared with `cutoff`. It must be one of the `choices`.",
+        "change": "Naming the other option turns the routing around."
+      },
+      "routes.*.classifier.decision.choices": {
+        "what": "The options of the question, each with an `id` and a `description` the model reads.",
+        "change": "The descriptions decide as much as the instructions: choose the cutoff again."
+      },
+      "decision_clients": {
+        "what": "Switchyard 0.4.0: the decision APIs a judge can be called through."
+      },
+      "decision_clients.*": {
+        "what": "One decision API: its address, the protocol it speaks and the variable that holds its key."
+      },
+      "decision_targets": {
+        "what": "Switchyard 0.4.0: the decision models. They can only judge (a route's classifier target), never answer a turn."
+      },
+      "decision_targets.*": {
+        "what": "One decision model: the model id sent and the `[decision_clients.*]` block it is reached through."
+      },
+      "decision_targets.*.id": {
+        "what": "The model id sent to the decision API."
+      },
+      "decision_clients.*.endpoint": {
+        "what": "The full address of the decision API, path included (for System One: `.../v1/systemone`). Loopback or an in-network service name only.",
+        "change": "Judge calls go to the new address after the restart."
+      },
+      "decision_clients.*.format": {
+        "what": "The API the endpoint speaks: `system_one` or `openai_decisions`."
+      },
+      "decision_clients.*.timeout_ms": {
+        "what": "How long one judge call may take, in milliseconds.",
+        "change": "Past it the turn takes the default tier (or fails with `fail_open = false`), so it is also the longest delay a dead judge adds."
+      },
+      "decision_targets.*.decision_client": {
+        "what": "The `[decision_clients.*]` block this judge is called through."
+      },
       "routes.*.classifier.base_threshold": {
         "what": "The lowest judged probability that the efficient tier can solve the turn (`p_solve`, 0–1) that still keeps it on the efficient tier; below it the turn escalates.",
         "change": "Raising it escalates more turns to the capable tier (better answers, more cost and latency); lowering it keeps more on the efficient tier."
