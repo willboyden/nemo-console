@@ -15,7 +15,12 @@ feature-depth = 1
 unmaintained = "all"
 unsound = "all"
 yanked = "deny"
-ignore = []
+ignore = [
+    # Yanked 2026-12-02 for its fix in 0.2.19: the macro accepted some unsound `PinnedDrop` / `Drop` code. Nothing here
+    # calls the macro, and the dependencies that do use it as intended. 0.2.19 passes the 14-day cooldown on 2026-12-16
+    # at 16:30 UTC. Review 2026-12-17: `cargo update -p pin-project-lite`, then delete this entry.
+    { crate = "pin-project-lite@0.2.17", reason = "fixed release still inside the crate-age cooldown; review 2026-12-17" },
+]
 
 [licenses]
 # Permissive licences compatible with distributing an MIT binary.
