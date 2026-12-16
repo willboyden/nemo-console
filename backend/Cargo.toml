@@ -21,7 +21,6 @@ async-trait = "0.1.92"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "matched-path", "original-uri"] }
 base64 = "0.23.1"
 bytes = "1.12.1"
-chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 fancy-regex = "0.19.2"
 futures = "0.3.34"
 getrandom = "0.4.3"
@@ -39,8 +38,9 @@ proptest = "1.11.0"
 regex = "1.13.1"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "stream", "query"] }
 rusqlite = { version = "0.41.0", features = ["bundled"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.151", features = ["float_roundtrip", "preserve_order"] }
+serde = { version = "1.0.228", features = ["derive"] }
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
 sha2 = "0.11.0"
 shlex = "2.0.1"
 signal-hook = { version = "0.4.5", default-features = false }
@@ -54,7 +54,7 @@ tokio-util = { version = "0.7.20", features = ["io"] }
 tower = { version = "0.5.3", features = ["util"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["json", "fmt"] }
-url = "2.5.8"
+url = "2.5.9"
 uuid = { version = "1.27.0", features = ["v4"] }
 wiremock = "0.6.5"
 

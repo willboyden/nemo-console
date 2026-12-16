@@ -55,6 +55,10 @@ implemented / verified-live / unverified defined in the README.
 
 ### Security
 
+- **serde_json 1.0.157, url 2.5.9** fix RUSTSEC-2026-0649, -0650, -0659 (a stack overflow and two validation gaps when
+  parsing untrusted JSON) and RUSTSEC-2026-0592 (a stack overflow on nested `blob:` URLs). **chrono**, now unmaintained
+  (RUSTSEC-2026-0543), is replaced by jiff; log lines keep local time with its offset. serde moves to 1.0.228 because
+  1.0.229 was yanked.
 - Data Designer run records (the generated rows) are admin-only; viewers keep the run list, run details and the
   artifact list. Parity deviation D-37.
 - **rusqlite 0.41.0** (was 0.40.2) brings the bundled SQLite of `libsqlite3-sys` 0.39.1, which fixes CVE-2026-119375

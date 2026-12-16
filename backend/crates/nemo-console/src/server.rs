@@ -64,8 +64,8 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for JsonLayer {
         let mut msg = Msg::default();
         event.record(&mut msg);
         // logging.Formatter.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"): LOCAL time with its offset
-        let ts = chrono::Local::now()
-            .format("%Y-%m-%dT%H:%M:%S%z")
+        let ts = jiff::Zoned::now()
+            .strftime("%Y-%m-%dT%H:%M:%S%z")
             .to_string();
         let doc = serde_json::json!({
             "ts": ts, "level": level, "logger": meta.target().replace("::", "."), "msg": redact(&msg.0),
