@@ -732,6 +732,8 @@ impl SystemAdapter for FlareAdapter {
             }
         } else if starting.is_some() || p.targets.iter().any(|t| t.container == "running") {
             Health::Degraded
+        } else if problems.iter().all(|x| x.severity == Severity::Info) {
+            Health::Off // an opt-in lane nobody started, and nothing is wrong
         } else {
             Health::Down
         };

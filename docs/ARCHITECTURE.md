@@ -167,6 +167,7 @@ row: "shares the Workstation card with `vllm-qwen38`") and §7 where they differ
   (default true) is on and NO frontend, worker or mocker container is running or restarting, with one `info` problem `dynamo.off`
   whose fix is `dynamo_start`. Anything running or restarting (including a crash-looping worker) keeps the error-level report.
   `/health` `status` ignores systems that are `off`. The UI renders `off` as a neutral badge (○, dashed node/tile), never red.
+  Nemotron Decision and Flare report it too when their only problem is `decision.stopped` / `flare.stopped`.
 * `_state` reads `Restarting` before `Running` (Docker sets both during a restart back-off), so a crash loop is `failed`, not `running`.
 * Card model = settings (`config.rs`, `DEFAULT_DYNAMO_*`): `dynamo_exclusive_engines` (cannot run beside the worker; default the
   flashnext and vllm-qwen38 containers), `dynamo_coexisting_engines` (allowed; default lightning, ollama), `dynamo_ignored_containers`
