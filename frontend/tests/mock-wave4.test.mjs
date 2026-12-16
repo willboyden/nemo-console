@@ -28,7 +28,7 @@ after(() => {
 const get = (p) => fetch(`${base}/api/v1${p}`);
 const json = async (p) => (await get(p)).json();
 const dev = (u) => fetch(`${base}${u}`, { headers: { 'X-Console': '1' } });
-const REAL_NAMES = /spark\d|ai300|aitop|node\d/i;
+const REAL_NAMES = /\b(spark|node)-?\d/i;
 const CATEGORIES = ['ssh', 'config', 'network', 'http', 'dns', 'process', 'filesystem', 'policy', 'auth', 'other'];
 const KINDS = ['open', 'close', 'connect', 'request', 'applying', 'built', 'exec', 'read', 'write', 'resolve', 'load', 'other'];
 
@@ -65,7 +65,7 @@ test('rails dev modes: empty, problem ({config, code, count}), unsupported (404)
   assert.ok(p.problems.length >= 1);
   for (const x of p.problems) assert.deepEqual(Object.keys(x).sort(), ['code', 'config', 'count']);
   assert.ok(
-    p.configs.some((c) => c.id === 'lab-broken' && c.input.length === 0 && c.main_model === null),
+    p.configs.some((c) => c.id === 'demo-broken' && c.input.length === 0 && c.main_model === null),
     'a broken config is still listed, empty',
   );
   await dev('/__dev/wave4?rails=unsupported');
@@ -217,11 +217,11 @@ test("flare: one component per target in the adapter's text, all the states the 
     ['sm120', 'sm121'],
   );
   assert.deepEqual([grid.counts.serving, grid.counts.loading, grid.counts.busy], [2, 1, 4]);
-  assert.equal(grid.targets.find((t) => t.target === 'spark-all').hosts.length, 4);
-  assert.equal(grid.targets.find((t) => t.target === 'spark-b').packages, 0);
+  assert.equal(grid.targets.find((t) => t.target === 'node-all').hosts.length, 4);
+  assert.equal(grid.targets.find((t) => t.target === 'node-b').packages, 0);
   assert.equal(grid.targets.find((t) => t.target === 'local').model.length > 0, true);
   const ans = await json('/systems/flare/metrics/series?keys=flare.generated_total,flare.prefill_total,flare.cache_reused_total,flare.active_requests,flare.pending_requests&window=1h&split=1');
-  assert.deepEqual(targetsWithData(ans), ['local', 'spark-all']);
+  assert.deepEqual(targetsWithData(ans), ['local', 'node-all']);
   assert.ok(ans.series.every((s) => s.label && s.label.target));
   const mix = tokenMix(ans);
   assert.ok(mix.rows.every((r) => r.values.generated > 0 && r.values.prefill > 0));

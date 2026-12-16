@@ -1,5 +1,5 @@
 # profiles.yaml — named load presets for AIPerf, run by Nemo Console's AIPerf page ("Profile" action) or by hand:
-#   aiperf-local profile --model aitop/nemotron-lightning --endpoint-type chat --streaming --concurrency 2 \
+#   aiperf-local profile --model airig/nemotron-lightning --endpoint-type chat --streaming --concurrency 2 \
 #       --request-count 8 --warmup-request-count 1 --prompt-input-tokens-mean 128 --prompt-output-tokens-mean 64 \
 #       --artifact-dir /some/dir
 #
@@ -8,7 +8,7 @@
 #   profiles:
 #     <name>:                       # [a-z0-9][a-z0-9-]{0,39}
 #       description: text           # optional, one line
-#       model: router alias         # required, e.g. aitop/nemotron-lightning (NOT checked against the router)
+#       model: router alias         # required, e.g. airig/nemotron-lightning (NOT checked against the router)
 #       endpoint_type: chat|completions   # default chat
 #       streaming: true|false       # default true (TTFT / inter-token latency need streaming)
 #       concurrency: 1..64          # required: requests kept in flight
@@ -25,7 +25,7 @@ version: 1
 profiles:
   smoke-lightning:
     description: 9 requests (1 warmup) at concurrency 2, short prompts - proves the path end to end in seconds
-    model: aitop/nemotron-lightning
+    model: airig/nemotron-lightning
     endpoint_type: chat
     streaming: true
     concurrency: 2
@@ -36,7 +36,7 @@ profiles:
     timeout_s: 120
   latency-lightning:
     description: single stream, 20 requests, 512 in / 128 out - the latency a lone user sees
-    model: aitop/nemotron-lightning
+    model: airig/nemotron-lightning
     endpoint_type: chat
     streaming: true
     concurrency: 1
@@ -47,7 +47,7 @@ profiles:
     timeout_s: 180
   throughput-lightning:
     description: concurrency 8, 64 requests, 512 in / 256 out - how much the engine sustains under light parallel load
-    model: aitop/nemotron-lightning
+    model: airig/nemotron-lightning
     endpoint_type: chat
     streaming: true
     concurrency: 8

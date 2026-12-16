@@ -2003,7 +2003,7 @@
    "key_lines": []
   },
   {
-   "text": "# profiles.yaml — named load presets for AIPerf, run by Nemo Console's AIPerf page (\"Profile\" action) or by hand:\n#   aiperf-local profile --model aitop/nemotron-lightning --endpoint-type chat --streaming --concurrency 2 \\\n#       --request-count 8 --warmup-request-count 1 --prompt-input-tokens-mean 128 --prompt-output-tokens-mean 64 \\\n#       --artifact-dir /some/dir\n#\n# Schema (checked by Nemo Console before it saves this file; unknown keys are errors):\n#   version: 1\n#   profiles:\n#     <name>:                       # [a-z0-9][a-z0-9-]{0,39}\n#       description: text           # optional, one line\n#       model: router alias         # required, e.g. aitop/nemotron-lightning (NOT checked against the router)\n#       endpoint_type: chat|completions   # default chat\n#       streaming: true|false       # default true (TTFT / inter-token latency need streaming)\n#       concurrency: 1..64          # required: requests kept in flight\n#       requests: 1..2000           # required: measured requests\n#       isl: 1..32768               # required: synthetic input tokens (mean)\n#       osl: 1..4096                # required: output tokens requested (mean)\n#       warmup_requests: 0..100     # default 0\n#       timeout_s: 1..600           # per-request timeout, default 120\n#       seed: 0..2147483647         # synthetic-prompt seed, default 42\n#\n# Every preset loads a LIVE engine through the router. Keep loads small on the engine you care about:\n# the lab's main model (glm-5.3-flash-next-local) is deliberately NOT given a preset here.\nversion: 1\nprofiles:\n  smoke-lightning:\n    description: 9 requests (1 warmup) at concurrency 2, short prompts - proves the path end to end in seconds\n    model: aitop/nemotron-lightning\n    endpoint_type: chat\n    streaming: true\n    concurrency: 2\n    requests: 8\n    warmup_requests: 1\n    isl: 128\n    osl: 64\n    timeout_s: 120\n  latency-lightning:\n    description: single stream, 20 requests, 512 in / 128 out - the latency a lone user sees\n    model: aitop/nemotron-lightning\n    endpoint_type: chat\n    streaming: true\n    concurrency: 1\n    requests: 20\n    warmup_requests: 2\n    isl: 512\n    osl: 128\n    timeout_s: 180\n  throughput-lightning:\n    description: concurrency 8, 64 requests, 512 in / 256 out - how much the engine sustains under light parallel load\n    model: aitop/nemotron-lightning\n    endpoint_type: chat\n    streaming: true\n    concurrency: 8\n    requests: 64\n    warmup_requests: 4\n    isl: 512\n    osl: 256\n    timeout_s: 300\n",
+   "text": "# profiles.yaml — named load presets for AIPerf, run by Nemo Console's AIPerf page (\"Profile\" action) or by hand:\n#   aiperf-local profile --model airig/nemotron-lightning --endpoint-type chat --streaming --concurrency 2 \\\n#       --request-count 8 --warmup-request-count 1 --prompt-input-tokens-mean 128 --prompt-output-tokens-mean 64 \\\n#       --artifact-dir /some/dir\n#\n# Schema (checked by Nemo Console before it saves this file; unknown keys are errors):\n#   version: 1\n#   profiles:\n#     <name>:                       # [a-z0-9][a-z0-9-]{0,39}\n#       description: text           # optional, one line\n#       model: router alias         # required, e.g. airig/nemotron-lightning (NOT checked against the router)\n#       endpoint_type: chat|completions   # default chat\n#       streaming: true|false       # default true (TTFT / inter-token latency need streaming)\n#       concurrency: 1..64          # required: requests kept in flight\n#       requests: 1..2000           # required: measured requests\n#       isl: 1..32768               # required: synthetic input tokens (mean)\n#       osl: 1..4096                # required: output tokens requested (mean)\n#       warmup_requests: 0..100     # default 0\n#       timeout_s: 1..600           # per-request timeout, default 120\n#       seed: 0..2147483647         # synthetic-prompt seed, default 42\n#\n# Every preset loads a LIVE engine through the router. Keep loads small on the engine you care about:\n# the lab's main model (glm-5.3-flash-next-local) is deliberately NOT given a preset here.\nversion: 1\nprofiles:\n  smoke-lightning:\n    description: 9 requests (1 warmup) at concurrency 2, short prompts - proves the path end to end in seconds\n    model: airig/nemotron-lightning\n    endpoint_type: chat\n    streaming: true\n    concurrency: 2\n    requests: 8\n    warmup_requests: 1\n    isl: 128\n    osl: 64\n    timeout_s: 120\n  latency-lightning:\n    description: single stream, 20 requests, 512 in / 128 out - the latency a lone user sees\n    model: airig/nemotron-lightning\n    endpoint_type: chat\n    streaming: true\n    concurrency: 1\n    requests: 20\n    warmup_requests: 2\n    isl: 512\n    osl: 128\n    timeout_s: 180\n  throughput-lightning:\n    description: concurrency 8, 64 requests, 512 in / 256 out - how much the engine sustains under light parallel load\n    model: airig/nemotron-lightning\n    endpoint_type: chat\n    streaming: true\n    concurrency: 8\n    requests: 64\n    warmup_requests: 4\n    isl: 512\n    osl: 256\n    timeout_s: 300\n",
    "value": [
     "dict",
     [
@@ -2050,7 +2050,7 @@
             ],
             [
              "str",
-             "aitop/nemotron-lightning"
+             "airig/nemotron-lightning"
             ]
            ],
            [
@@ -2161,7 +2161,7 @@
             ],
             [
              "str",
-             "aitop/nemotron-lightning"
+             "airig/nemotron-lightning"
             ]
            ],
            [
@@ -2272,7 +2272,7 @@
             ],
             [
              "str",
-             "aitop/nemotron-lightning"
+             "airig/nemotron-lightning"
             ]
            ],
            [
@@ -2377,7 +2377,7 @@
    ]
   },
   {
-   "text": "# lab-input-output — self-check input + self-check output rails in front of the lab's fast model.\n# The LLM is the router alias aitop/nemotron-lightning (thinking off). The server reaches the router only through the\n# key-injecting router-broker (http://router:4000), so no key lives here; the api key below is a placeholder env.\n# passthrough: the guarded model answers directly (no Colang intent/dialog step), which also means no embedding model\n# is needed — nothing is downloaded at runtime.\nmodels:\n  - type: main\n    engine: openai\n    model: aitop/nemotron-lightning\n    parameters:\n      base_url: http://router:4000/v1\n      temperature: 0.2\n\npassthrough: true\n\nrails:\n  input:\n    flows:\n      - self check input\n  output:\n    flows:\n      - self check output\n    streaming:\n      enabled: true         # a streaming chat needs this when output rails exist\n      chunk_size: 200       # tokens per rail check\n      context_size: 50\n      stream_first: false   # check a chunk BEFORE it is sent (true would stream first and check after)\n",
+   "text": "# lab-input-output — self-check input + self-check output rails in front of the lab's fast model.\n# The LLM is the router alias airig/nemotron-lightning (thinking off). The server reaches the router only through the\n# key-injecting router-broker (http://router:4000), so no key lives here; the api key below is a placeholder env.\n# passthrough: the guarded model answers directly (no Colang intent/dialog step), which also means no embedding model\n# is needed — nothing is downloaded at runtime.\nmodels:\n  - type: main\n    engine: openai\n    model: airig/nemotron-lightning\n    parameters:\n      base_url: http://router:4000/v1\n      temperature: 0.2\n\npassthrough: true\n\nrails:\n  input:\n    flows:\n      - self check input\n  output:\n    flows:\n      - self check output\n    streaming:\n      enabled: true         # a streaming chat needs this when output rails exist\n      chunk_size: 200       # tokens per rail check\n      context_size: 50\n      stream_first: false   # check a chunk BEFORE it is sent (true would stream first and check after)\n",
    "value": [
     "dict",
     [
@@ -2419,7 +2419,7 @@
            ],
            [
             "str",
-            "aitop/nemotron-lightning"
+            "airig/nemotron-lightning"
            ]
           ],
           [

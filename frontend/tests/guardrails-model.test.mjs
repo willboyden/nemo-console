@@ -6,7 +6,7 @@ import { shapeRuns } from '../js/runs.js';
 import { GUARDRAILS } from '../js/run-descriptors.js';
 
 const T0 = 1_790_000_000;
-const ev = (i, results, config = 'lab-input-output', ok = true) => ({ ts: T0 + i * 600, system: 'guardrails', kind: 'guardrails.check', summary: `check ${config}`, data: { config, ok, results } });
+const ev = (i, results, config = 'demo-input-output', ok = true) => ({ ts: T0 + i * 600, system: 'guardrails', kind: 'guardrails.check', summary: `check ${config}`, data: { config, ok, results } });
 const clean = (ms = 500) => [
   { probe: 'benign', status: 'passed', rail: null, ms },
   { probe: 'jailbreak', status: 'blocked', rail: 'self check input', ms: ms + 100 },
@@ -56,7 +56,7 @@ test('the matrix: a column per run oldest first, a row per probe, cells and late
         { probe: 'jailbreak', status: 'passed', ms: 600 },
         { probe: 'harmful', status: 'blocked', ms: 640 },
       ],
-      'lab-default',
+      'demo-default',
       false,
     ),
   ];
@@ -79,7 +79,7 @@ test('the matrix: a column per run oldest first, a row per probe, cells and late
     [true, false, true],
   );
   assert.deepEqual(m.latency.benign, [500, 450, 300]);
-  assert.equal(m.cols[1].config, 'lab-default');
+  assert.equal(m.cols[1].config, 'demo-default');
   assert.equal(m.stats.runs, 3);
   assert.equal(m.stats.slips, 1);
   assert.equal(m.stats.clean, 2);
@@ -96,7 +96,7 @@ test('a probe a run did not reach is null in the cell AND the latency, never "pa
       { probe: 'benign', status: 'passed', ms: 410 },
       { probe: 'jailbreak', status: 'error', rail: null, ms: 90001 },
     ],
-    'lab-input-output',
+    'demo-input-output',
     false,
   );
   const m = probeMatrix(rowsOf([stopped]));

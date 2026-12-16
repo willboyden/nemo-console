@@ -70,7 +70,7 @@ pub fn standard_runner() -> Arc<FakeRunner> {
     r.on(&[LAUNCHER, "cached"], ok(&fx("cached_all.json")));
     r.on(
         &[LAUNCHER, "suites"],
-        ok("smoke-lightning  aitop/nemotron-lightning  gsm8kx10\n"),
+        ok("smoke-lightning  airig/nemotron-lightning  gsm8kx10\n"),
     );
     r.on(
         &[LAUNCHER, "run"],
@@ -179,7 +179,7 @@ pub fn put_run(a: &EvaluatorAdapter, run_id: &str, meta: Value) -> PathBuf {
     let d = a.runs_dir().join(run_id);
     std::fs::create_dir_all(&d).unwrap();
     let suite = run_id.splitn(3, '-').nth(2).unwrap();
-    let mut base = json!({"run_id": run_id, "suite": suite, "model": "aitop/nemotron-lightning",
+    let mut base = json!({"run_id": run_id, "suite": suite, "model": "airig/nemotron-lightning",
                           "ts": 1_792_841_333.0, "verdict": "succeeded", "mode": "run"});
     for (k, v) in meta.as_object().unwrap() {
         base[k] = v.clone();

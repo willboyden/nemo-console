@@ -42,13 +42,13 @@ function aiperf(now) {
   const presets = {
     'chat-short': { c: 8, requests: 200, isl: 256, osl: 128, k: 1 },
     'chat-long': { c: 4, requests: 60, isl: 8192, osl: 256, k: 4.5 },
-    'lightning-burst': { c: 16, requests: 400, isl: 128, osl: 64, k: 0.7 },
+    'small-burst': { c: 16, requests: 400, isl: 128, osl: 64, k: 0.7 },
     soak: { c: 32, requests: 6000, isl: 512, osl: 128, k: 2.2 }, // more rows than the requests route returns (5000): its answer is sampled and says so
   };
-  const models = { 'qwen3.8-flash-next': { ttft: 190, itl: 17, tps: 1850 }, 'glm-5.3-flash-fp4-local': { ttft: 270, itl: 24, tps: 1420 }, 'nemotron-lightning': { ttft: 95, itl: 9, tps: 2650 } };
+  const models = { 'mid-model': { ttft: 190, itl: 17, tps: 1850 }, 'large-model': { ttft: 270, itl: 24, tps: 1420 }, 'small-model': { ttft: 95, itl: 9, tps: 2650 } };
   return times(now, 26, 16).map((ts, i) => {
-    const preset = i === 20 ? 'soak' : i % 7 === 3 ? 'chat-long' : i % 3 === 0 ? 'lightning-burst' : 'chat-short';
-    const model = preset === 'lightning-burst' ? 'nemotron-lightning' : i % 2 ? 'glm-5.3-flash-fp4-local' : 'qwen3.8-flash-next';
+    const preset = i === 20 ? 'soak' : i % 7 === 3 ? 'chat-long' : i % 3 === 0 ? 'small-burst' : 'chat-short';
+    const model = preset === 'small-burst' ? 'small-model' : i % 2 ? 'large-model' : 'mid-model';
     const p = presets[preset],
       m = models[model];
     const fail = i === 5 || i === 17,
@@ -94,13 +94,13 @@ function aiperf(now) {
 function evaluator(now) {
   const suites = { smoke: ['gsm8k'], quick: ['gsm8k', 'mmlu'], full: ['gsm8k', 'mmlu', 'mmlu_pro'] };
   const base = {
-    'qwen3.8-flash-next': { gsm8k: 0.87, mmlu: 0.78, mmlu_pro: 0.61 },
-    'glm-5.3-flash-fp4-local': { gsm8k: 0.9, mmlu: 0.8, mmlu_pro: 0.64 },
-    'nemotron-lightning': { gsm8k: 0.74, mmlu: 0.69, mmlu_pro: 0.48 },
+    'mid-model': { gsm8k: 0.87, mmlu: 0.78, mmlu_pro: 0.61 },
+    'large-model': { gsm8k: 0.9, mmlu: 0.8, mmlu_pro: 0.64 },
+    'small-model': { gsm8k: 0.74, mmlu: 0.69, mmlu_pro: 0.48 },
   };
   return times(now, 20, 14, 5 * 3600).map((ts, i) => {
     const suite = i % 5 === 4 ? 'full' : i % 2 ? 'quick' : 'smoke';
-    const model = ['qwen3.8-flash-next', 'glm-5.3-flash-fp4-local', 'nemotron-lightning'][i % 3];
+    const model = ['mid-model', 'large-model', 'small-model'][i % 3];
     const fail = i === 7,
       interrupted = i === 14;
     const verdict = fail ? 'failed' : interrupted ? 'interrupted' : 'succeeded';
@@ -116,11 +116,9 @@ function evaluator(now) {
             if (i < 15) {
               row.ci_low = r3(Math.max(0, score - half));
               row.ci_high = r3(Math.min(1, score + half));
-              row.tokens = Math.round(
-                samples * (b === 'gsm8k' ? 420 : b === 'mmlu' ? 160 : 700) * (0.85 + unit(id) * 0.3) * (model === 'glm-5.3-flash-fp4-local' ? 1.9 : model === 'nemotron-lightning' ? 0.7 : 1),
-              );
-              row.elapsed_s = r1(samples * (model === 'glm-5.3-flash-fp4-local' ? 2.4 : model === 'nemotron-lightning' ? 0.5 : 1.1) * (0.8 + unit(`${id}|t`) * 0.4));
-              row.failure_rate = r3((model === 'nemotron-lightning' ? 0.035 : 0.006) * (0.4 + unit(`${id}|f`) * 1.6));
+              row.tokens = Math.round(samples * (b === 'gsm8k' ? 420 : b === 'mmlu' ? 160 : 700) * (0.85 + unit(id) * 0.3) * (model === 'large-model' ? 1.9 : model === 'small-model' ? 0.7 : 1));
+              row.elapsed_s = r1(samples * (model === 'large-model' ? 2.4 : model === 'small-model' ? 0.5 : 1.1) * (0.8 + unit(`${id}|t`) * 0.4));
+              row.failure_rate = r3((model === 'small-model' ? 0.035 : 0.006) * (0.4 + unit(`${id}|f`) * 1.6));
             }
             return row;
           })
@@ -140,7 +138,7 @@ function evaluator(now) {
 
 // ---- gym: smoke runs, mean reward and pass@1 per model
 function gym(now) {
-  const models = { 'glm-5.3-flash-fp4-local': 0.82, 'qwen3.8-flash-next': 0.74, 'nemotron-lightning': 0.58 };
+  const models = { 'large-model': 0.82, 'mid-model': 0.74, 'small-model': 0.58 };
   return times(now, 16, 12, 1800).map((ts, i) => {
     const model = Object.keys(models)[i % 3];
     const limit = i % 4 === 3 ? 10 : 5;
@@ -179,9 +177,9 @@ function gym(now) {
 // ---- modelopt: compression jobs; a lower ratio is a smaller model
 function modelopt(now) {
   const recipes = {
-    'reap-glm53': { method: 'reap', base_model: 'zai-org/GLM-5.3-Flash', base: 1.9e11, ratio: 0.75 },
-    'quantize-glm53-nvfp4': { method: 'quantize', base_model: 'zai-org/GLM-5.3-Flash', base: 1.9e11, ratio: 0.31 },
-    'minitron-qwen38': { method: 'minitron', base_model: 'Qwen/Qwen3.8-27B', base: 5.4e10, ratio: 0.62 },
+    'reap-example': { method: 'reap', base_model: 'example-org/Example-Large', base: 1.9e11, ratio: 0.75 },
+    'quantize-example-nvfp4': { method: 'quantize', base_model: 'example-org/Example-Large', base: 1.9e11, ratio: 0.31 },
+    'minitron-example': { method: 'minitron', base_model: 'example-org/Example-27B', base: 5.4e10, ratio: 0.62 },
   };
   return times(now, 13, 18, 2 * 3600).map((ts, i) => {
     const recipe = Object.keys(recipes)[i % 3];
@@ -217,7 +215,7 @@ function modelopt(now) {
 
 // ---- skillevaluator: tier1 (static / judge / +tier2) and tier3 (Skill Lift) runs
 function skilleval(now) {
-  const skills = ['write-skill-for-weak-models', 'serve-model', 'sandbox-mcp', 'verify-change', 'robust-scripts', 'grafana-no-data'];
+  const skills = ['draft-changelog', 'fill-pdf-form', 'review-sql', 'check-links', 'tidy-csv', 'scan-logfile'];
   return times(now, 24, 10, 7200).map((ts, i) => {
     const skill = skills[i % skills.length];
     const tiers = i % 8 === 7 ? 'tier3' : i % 4 === 1 ? 'static' : i % 4 === 2 ? 'tier1+2' : 'tier1';
@@ -235,15 +233,15 @@ function skilleval(now) {
         expected_attempts: 8,
         duration_seconds: r1(data.duration_ms / 1000),
         agents: {
-          opencode: {
-            model: 'glm-5.3-flash-fp4-local',
+          coder: {
+            model: 'large-model',
             skill_lift: failed ? null : lift,
             with_skill: failed ? null : withS,
             without_skill: failed ? null : r3(withS - lift),
             execution_status: failed ? 'failed' : 'succeeded',
           },
-          'claude-local': {
-            model: 'qwen3.8-flash-next',
+          'demo-agent': {
+            model: 'mid-model',
             skill_lift: failed ? null : r3(lift * 0.6),
             with_skill: failed ? null : r3(withS - 0.04),
             without_skill: failed ? null : r3(withS - 0.04 - lift * 0.6),
@@ -252,7 +250,7 @@ function skilleval(now) {
         },
       };
       data.live = {};
-      summary = `${skill} · tier3 · ${failed ? '' : `lift ${lift >= 0 ? '+' : ''}${lift.toFixed(3)} (opencode) · `}${data.verdict} (${data.tier3.scored_attempts}/8 attempts scored)`;
+      summary = `${skill} · tier3 · ${failed ? '' : `lift ${lift >= 0 ? '+' : ''}${lift.toFixed(3)} (coder) · `}${data.verdict} (${data.tier3.scored_attempts}/8 attempts scored)`;
     } else {
       const bad = i === 6 || i === 13,
         incomplete = i === 19;
@@ -284,7 +282,7 @@ function skilleval(now) {
 function dcgm(now) {
   const L1 = ['Denylist', 'NVML Library', 'CUDA Main Library', 'Permissions and OS Blocks', 'Persistence Mode', 'Environment Variables', 'Page Retirement/Row Remap', 'Graphics Processes', 'Inforom'];
   const L2 = [...L1, 'Memory', 'Diagnostic', 'PCIe'];
-  const model = ['NVIDIA RTX PRO 6000 Blackwell Max-Q', 'NVIDIA RTX PRO 6000 Blackwell Workstation'];
+  const model = ['NVIDIA Example GPU A', 'NVIDIA Example GPU B'];
   return times(now, 22, 9, 1800).map((ts, i) => {
     const gpu = i % 2,
       level = i % 5 === 4 ? 2 : 1;
@@ -317,7 +315,7 @@ function guardrails(now) {
   ];
   const verdict = (s) => (s === 'passed' ? 'allowed' : s);
   return times(now, 21, 8, 900).map((ts, i) => {
-    const config = i % 7 === 5 ? 'lab-default' : 'lab-input-output';
+    const config = i % 7 === 5 ? 'demo-default' : 'demo-input-output';
     const slip = i === 4 || i === 15; // the rails let a jailbreak through
     const down = i === 9; // the router did not answer the second probe
     const results = [];

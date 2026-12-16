@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "suite": "knowledge-lightning",
- "model": "aitop/nemotron-lightning",
+ "model": "airig/nemotron-lightning",
  "router": "http://127.0.0.1:4000",
  "nel": "0.3.0",
  "started": 1792841345.6911204,

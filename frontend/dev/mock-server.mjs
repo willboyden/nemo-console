@@ -76,7 +76,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const state = {
   role: process.env.MOCK_ROLE === 'viewer' ? 'viewer' : 'admin',
   dynamo: process.env.MOCK_DYNAMO || 'up', // up | loading | down | off (opt-in, stopped on purpose)
-  vllmRunning: false, // the container that shares the Workstation card
+  vllmRunning: false, // the container that shares the second card
   dynamoSince: now() - 5400,
   failNext: null,
   seven: { dcgmFixed: false, guardPlayground: true, dcgmGpus: 2 }, // dev toggles for the 9.8 systems (/__dev/seven)
@@ -95,7 +95,7 @@ const state = {
     restart_required: false,
   },
   audit: [],
-  params: { served_model_name: 'unsloth/Qwen3.8-27B-NVFP4', gpu_memory_utilization: 0.88, max_model_len: 262144, enable_prefix_caching: true, hf_token: '[set]' },
+  params: { served_model_name: 'unsloth/Example-27B-NVFP4', gpu_memory_utilization: 0.88, max_model_len: 262144, enable_prefix_caching: true, hf_token: '[set]' },
 };
 const files = {
   'switchyard/routes': { content: SWITCHYARD_ROUTES, mtime: now() - 86400, history: [] },
@@ -272,14 +272,14 @@ function status(id) {
       system: id,
       health: 'up',
       version: '0.3.0',
-      summary: 'Routing on :4010; 2 of 4 tiers reachable (capable tier qwen3.8-27b-1m is dark)',
+      summary: 'Routing on :4010; 2 of 4 tiers reachable (capable tier example-27b is dark)',
       endpoints: [
         { name: 'api', url: 'http://127.0.0.1:4010/v1', role: 'api', auth: 'forwarded' },
         { name: 'health', url: 'http://127.0.0.1:4010/health', role: 'health', auth: 'none' },
         { name: 'metrics', url: 'http://127.0.0.1:4010/metrics', role: 'metrics', auth: 'none' },
       ],
       components: [
-        { kind: 'container', name: 'ai-lab-switchyard-switchyard-1', state: 'running', image: 'switchyard-server:0.3.0', detail: 'healthy, up 19h' },
+        { kind: 'container', name: 'demo-switchyard-1', state: 'running', image: 'switchyard-server:0.3.0', detail: 'healthy, up 19h' },
         { kind: 'http', name: 'litellm upstream', state: 'running', detail: 'http://litellm:4000/v1 answers' },
       ],
       problems: state.vllmRunning
@@ -288,8 +288,8 @@ function status(id) {
             {
               severity: 'warn',
               code: 'switchyard.tier.capable_dark',
-              message: 'Capable tier target qwen3.8-27b-1m is not answering: route auto-local cannot escalate.',
-              fix: 'scripts/use-model.sh qwen3.8-27b-1m   # NOTE: also stops the other card engine; prefer: docker compose -f inference/vllm/docker-compose.yml up -d vllm-qwen38 after Dynamo down',
+              message: 'Capable tier target example-27b is not answering: route auto-local cannot escalate.',
+              fix: 'scripts/start-engine.sh example-27b   # NOTE: also stops the other card engine; prefer: docker compose -f inference/vllm/docker-compose.yml up -d demo-engine after Dynamo down',
             },
           ],
       checked_at,
@@ -343,7 +343,7 @@ function status(id) {
           message: 'The LiteLLM key file the wrapper injects (~/.config/data-designer/litellm.key) does not exist; generation calls would fail. (mock: always shown)',
           fix: 'clients/data-designer/mint-key.sh',
         },
-        { severity: 'info', code: 'dd.nvidia_providers', message: 'The stock nvidia-* providers need NVIDIA_API_KEY and send data to NVIDIA; the lab aliases on lab-router stay local.' },
+        { severity: 'info', code: 'dd.nvidia_providers', message: 'The stock nvidia-* providers need NVIDIA_API_KEY and send data to NVIDIA; the local aliases on demo-router stay local.' },
       ],
       checked_at,
     };
@@ -354,7 +354,7 @@ function status(id) {
     version: '1.5.0',
     endpoints: [
       { name: 'frontend', url: 'http://127.0.0.1:8020/v1', role: 'api', auth: 'none' },
-      { name: 'worker metrics', url: 'http://ai-lab-dynamo-dynamo-worker-1:8081/metrics', role: 'metrics', auth: 'none' },
+      { name: 'worker metrics', url: 'http://demo-dynamo-worker-1:8081/metrics', role: 'metrics', auth: 'none' },
     ],
     checked_at,
   };
@@ -362,16 +362,16 @@ function status(id) {
     return {
       ...base,
       health: 'up',
-      summary: 'Serving unsloth/Qwen3.8-27B-NVFP4 on :8020 (worker up 1h30m)',
+      summary: 'Serving unsloth/Example-27B-NVFP4 on :8020 (worker up 1h30m)',
       components: [
-        { kind: 'container', name: 'ai-lab-dynamo-dynamo-frontend-1', state: 'running', image: 'nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.5.0', detail: 'healthy' },
-        { kind: 'container', name: 'ai-lab-dynamo-dynamo-worker-1', state: 'running', image: 'nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.5.0', detail: 'healthy, registered 1 model' },
+        { kind: 'container', name: 'demo-dynamo-frontend-1', state: 'running', image: 'nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.5.0', detail: 'healthy' },
+        { kind: 'container', name: 'demo-dynamo-worker-1', state: 'running', image: 'nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.5.0', detail: 'healthy, registered 1 model' },
       ],
       problems: [
         {
           severity: 'info',
           code: 'dynamo.shares_card',
-          message: 'Dynamo holds the Workstation card: router alias qwen3.8-27b-1m is dark until Dynamo is down.',
+          message: 'Dynamo holds the second card: router alias example-27b is dark until Dynamo is down.',
           fix: 'cd inference/dynamo && docker compose down',
         },
       ],
@@ -382,12 +382,10 @@ function status(id) {
       health: 'degraded',
       summary: 'Worker loading model weights (cold start takes about 4 minutes)',
       components: [
-        { kind: 'container', name: 'ai-lab-dynamo-dynamo-frontend-1', state: 'running', detail: 'healthy, no worker registered yet' },
-        { kind: 'container', name: 'ai-lab-dynamo-dynamo-worker-1', state: 'running', detail: 'loading weights 62%' },
+        { kind: 'container', name: 'demo-dynamo-frontend-1', state: 'running', detail: 'healthy, no worker registered yet' },
+        { kind: 'container', name: 'demo-dynamo-worker-1', state: 'running', detail: 'loading weights 62%' },
       ],
-      problems: [
-        { severity: 'info', code: 'dynamo.worker.loading', message: 'The worker is still loading. Requests return 503 until it registers.', fix: 'docker logs -f ai-lab-dynamo-dynamo-worker-1' },
-      ],
+      problems: [{ severity: 'info', code: 'dynamo.worker.loading', message: 'The worker is still loading. Requests return 503 until it registers.', fix: 'docker logs -f demo-dynamo-worker-1' }],
     };
   if (s === 'off')
     return {
@@ -395,15 +393,15 @@ function status(id) {
       health: 'off',
       summary: 'off (opt-in): no Dynamo container is running',
       components: [
-        { kind: 'container', name: 'ai-lab-dynamo-dynamo-frontend-1', state: 'stopped' },
-        { kind: 'container', name: 'ai-lab-dynamo-dynamo-worker-1', state: 'stopped', detail: 'exited (code 1)' },
+        { kind: 'container', name: 'demo-dynamo-frontend-1', state: 'stopped' },
+        { kind: 'container', name: 'demo-dynamo-worker-1', state: 'stopped', detail: 'exited (code 1)' },
       ],
       problems: [
         {
           severity: 'info',
           code: 'dynamo.off',
           message: 'Dynamo is opt-in and off: no frontend, worker or mocker container is running or restarting.',
-          fix: 'scripts/use-model.sh qwen3.8-27b-dynamo',
+          fix: 'scripts/start-engine.sh example-27b',
         },
       ],
     };
@@ -412,8 +410,8 @@ function status(id) {
     health: 'down',
     summary: 'Dynamo is not running',
     components: [
-      { kind: 'container', name: 'ai-lab-dynamo-dynamo-frontend-1', state: 'stopped', detail: 'exited 12 min ago' },
-      { kind: 'container', name: 'ai-lab-dynamo-dynamo-worker-1', state: 'absent' },
+      { kind: 'container', name: 'demo-dynamo-frontend-1', state: 'stopped', detail: 'exited 12 min ago' },
+      { kind: 'container', name: 'demo-dynamo-worker-1', state: 'absent' },
     ],
     problems: [{ severity: 'error', code: 'dynamo.down', message: 'The frontend on :8020 does not answer and no worker container exists.', fix: 'cd inference/dynamo && docker compose up -d' }],
   };
@@ -426,20 +424,20 @@ function topology() {
   return {
     ts: now(),
     nodes: [
-      { id: 'opencode', label: 'opencode', kind: 'client', health: 'up' },
-      { id: 'claude-local', label: 'claude-local', kind: 'client', health: 'up' },
+      { id: 'coder', label: 'coder', kind: 'client', health: 'up' },
+      { id: 'demo-agent', label: 'demo-agent', kind: 'client', health: 'up' },
       { id: 'open-webui', label: 'Open WebUI', kind: 'client', health: 'up' },
       { id: 'relay', label: 'NeMo Relay', kind: 'gateway', health: 'degraded', system: 'relay' },
       { id: 'switchyard', label: 'Switchyard', kind: 'router', health: 'up', system: 'switchyard' },
       { id: 'litellm', label: 'LiteLLM router', kind: 'router', health: 'up' },
-      { id: 'sglang', label: 'sglang-flashnext', kind: 'engine', health: 'up' },
-      { id: 'vllm', label: 'vllm-qwen38', kind: 'engine', health: state.vllmRunning ? 'up' : 'down' },
+      { id: 'sglang', label: 'demo-sglang', kind: 'engine', health: 'up' },
+      { id: 'vllm', label: 'demo-engine', kind: 'engine', health: state.vllmRunning ? 'up' : 'down' },
       { id: 'dynamo-frontend', label: 'Dynamo frontend', kind: 'engine', health: dh, system: 'dynamo' },
       { id: 'dynamo-worker', label: 'Dynamo worker', kind: 'engine', health: dh === 'down' ? 'down' : dh },
     ],
     edges: [
-      { src: 'opencode', dst: 'relay', label: 'anthropic' },
-      { src: 'claude-local', dst: 'relay' },
+      { src: 'coder', dst: 'relay', label: 'anthropic' },
+      { src: 'demo-agent', dst: 'relay' },
       { src: 'open-webui', dst: 'litellm', label: 'direct' },
       { src: 'relay', dst: 'switchyard' },
       { src: 'switchyard', dst: 'litellm' },
@@ -545,7 +543,7 @@ function history(id, key, window) {
 function routingSummary(window) {
   const f = { '15m': 0.25, '1h': 1, '24h': 12 }[window] || 1;
   const r = (n) => Math.round(n * f);
-  const by_route = { 'auto-local': r(412), 'direct-lightning': r(96), 'direct-27b': r(21), 'auto-flashnext': r(8) };
+  const by_route = { 'auto-local': r(412), 'direct-small': r(96), 'direct-27b': r(21), 'auto-mid': r(8) };
   const requests = Object.values(by_route).reduce((a, b) => a + b, 0);
   return {
     window,
@@ -553,7 +551,7 @@ function routingSummary(window) {
     errors: Math.round(requests * 0.007),
     by_route,
     by_tier: { efficient: r(455), capable: r(67), classifier: r(15) },
-    by_model: { 'nemotron-lightning': r(520), 'qwen3.8-27b-1m': r(21), 'qwen3.8-flash-next': r(8) },
+    by_model: { 'small-model': r(520), 'example-27b': r(21), 'mid-model': r(8) },
     tokens: { prompt: r(1973335), completion: r(18571), reasoning: r(5467), cached: r(120400) },
   };
 }
@@ -568,9 +566,9 @@ const streams = new Set();
 function makeEvent(system) {
   const ts = now();
   if (system === 'switchyard') {
-    const route = pick(['auto-local', 'auto-local', 'auto-local', 'direct-lightning', 'direct-27b']),
+    const route = pick(['auto-local', 'auto-local', 'auto-local', 'direct-small', 'direct-27b']),
       tier = route === 'auto-local' ? pick(['efficient', 'efficient', 'efficient', 'capable']) : route === 'direct-27b' ? 'capable' : 'efficient';
-    const model = tier === 'capable' ? 'qwen3.8-27b-1m' : 'nemotron-lightning',
+    const model = tier === 'capable' ? 'example-27b' : 'small-model',
       pt = Math.round(1500 + rnd() * 40000),
       ct = Math.round(40 + rnd() * 500),
       lat = Math.round(400 + rnd() * 4200);
@@ -590,7 +588,7 @@ function makeEvent(system) {
       kind,
       summary:
         kind === 'relay.atif' ? `trajectory closed: ${Math.round(4 + rnd() * 30)} steps` : `${pick(['llm.request', 'llm.response', 'tool.call'])} recorded (${Math.round(300 + rnd() * 9000)} B)`,
-      data: { event_type: kind, agent: pick(['opencode', 'claude-local']), bytes: Math.round(300 + rnd() * 9000) },
+      data: { event_type: kind, agent: pick(['coder', 'demo-agent']), bytes: Math.round(300 + rnd() * 9000) },
     };
   }
   const [component, level, text] = pick([
@@ -796,7 +794,7 @@ const ACTIONS = {
     { id: 'plugins_validate', label: 'Validate plugins', description: 'nemo-relay plugins validate against ~/.config/nemo-relay/plugins.toml', danger: 'safe', params: [] },
   ],
   dynamo: [
-    { id: 'preflight', label: 'Preflight', description: 'Reports what shares the Workstation card and which router aliases go dark. Read-only.', danger: 'safe', params: [] },
+    { id: 'preflight', label: 'Preflight', description: 'Reports what shares the second card and which router aliases go dark. Read-only.', danger: 'safe', params: [] },
     {
       id: 'up',
       label: 'Up',
@@ -806,7 +804,7 @@ const ACTIONS = {
         {
           key: 'stop_sharing_engine',
           label: 'Stop the engine sharing the card',
-          help: 'Stops exactly ai-lab-vllm-qwen38-vllm-1 and nothing else.',
+          help: 'Stops exactly demo-engine-1 and nothing else.',
           type: 'bool',
           default: false,
           requires_restart: false,
@@ -963,16 +961,16 @@ function runAction(system, id, params) {
     if (id === 'check_models')
       return R(
         true,
-        'lab-text glm-5.3-flash-next-local: reachable (lab-router)\nlab-lightning nemotron-lightning: reachable (lab-router)\nlab-embed nomic-embed-text: reachable (lab-router)\nnvidia/*: not checked (NVIDIA_API_KEY not set; those providers send data to NVIDIA)',
+        'demo-text large-model: reachable (demo-router)\ndemo-small small-model: reachable (demo-router)\nlab-embed nomic-embed-text: reachable (demo-router)\nnvidia/*: not checked (NVIDIA_API_KEY not set; those providers send data to NVIDIA)',
       );
     if (id === 'show_config')
       return R(
         true,
-        'providers (~/.data-designer/model_providers.yaml)\n  lab-router    http://127.0.0.1:4000/v1   openai   api_key=LITELLM_DD_KEY (env name)\n\naliases (~/.data-designer/model_configs.yaml)\n  lab-text       glm-5.3-flash-next-local   lab-router   temp 0.2  top_p 0.9\n  lab-lightning  nemotron-lightning         lab-router   temp 0.2\n  lab-embed      nomic-embed-text           lab-router   -\n  nvidia-*       ...                        nvidia       api_key=NVIDIA_API_KEY (sends data to NVIDIA)',
+        'providers (~/.data-designer/model_providers.yaml)\n  demo-router    http://127.0.0.1:4000/v1   openai   api_key=LITELLM_DD_KEY (env name)\n\naliases (~/.data-designer/model_configs.yaml)\n  demo-text       large-model   demo-router   temp 0.2  top_p 0.9\n  demo-small  small-model         demo-router   temp 0.2\n  demo-embed      nomic-embed-text           demo-router   -\n  nvidia-*       ...                        nvidia       api_key=NVIDIA_API_KEY (sends data to NVIDIA)',
       );
   }
   if (system === 'switchyard') {
-    if (id === 'restart') return R(true, 'container ai-lab-switchyard-switchyard-1 recreated\n/health 200 after 2.4 s');
+    if (id === 'restart') return R(true, 'container demo-switchyard-1 recreated\n/health 200 after 2.4 s');
     if (id === 'reset_stats') return R(true, 'POST /v1/stats/reset -> 200\ncounters zeroed');
     return R(true, `configuration OK (dry-run)\ntargets: 3  routes: 5  llm_clients: 1`);
   }
@@ -991,8 +989,8 @@ function runAction(system, id, params) {
         true,
         JSON.stringify(
           [
-            { name: 'opencode', connected: true, last_seen: '12s ago', sessions: 2 },
-            { name: 'claude-local', connected: true, last_seen: '3s ago', sessions: 1 },
+            { name: 'coder', connected: true, last_seen: '12s ago', sessions: 2 },
+            { name: 'demo-agent', connected: true, last_seen: '3s ago', sessions: 1 },
           ],
           null,
           2,
@@ -1001,17 +999,17 @@ function runAction(system, id, params) {
     return R(true, 'plugins.toml: 1 plugin\n  switchyard: signature OK (key from NEMO_RELAY_PLUGIN_PUBKEY)');
   }
   if (id === 'preflight') {
-    const shares = `ai-lab-vllm-qwen38-vllm-1 (${state.vllmRunning ? 'running' : 'stopped'})`;
+    const shares = `demo-engine-1 (${state.vllmRunning ? 'running' : 'stopped'})`;
     return R(
       true,
-      `dynamo_state: ${state.dynamo}\nshares_card: ${shares}\nstoppable: ${state.vllmRunning ? 'ai-lab-vllm-qwen38-vllm-1 (running)' : 'none'}\nrouter_aliases_dark: qwen3.8-27b-1m, switchyard capable tier (auto-local cannot escalate)\nother_cards: untouched (sglang-flashnext keeps running on the Max-Q card)\nnote: down/up of Dynamo does not stop any container except an explicit stop_sharing_engine`,
+      `dynamo_state: ${state.dynamo}\nshares_card: ${shares}\nstoppable: ${state.vllmRunning ? 'demo-engine-1 (running)' : 'none'}\nrouter_aliases_dark: example-27b, switchyard capable tier (auto-local cannot escalate)\nother_cards: untouched (demo-sglang keeps running on the first card)\nnote: down/up of Dynamo does not stop any container except an explicit stop_sharing_engine`,
       state.vllmRunning
         ? [
             {
               severity: 'warn',
               code: 'dynamo.preflight.sharing_running',
-              message: 'ai-lab-vllm-qwen38-vllm-1 is running on the Workstation card; Up is refused unless it is stopped.',
-              fix: 'docker stop ai-lab-vllm-qwen38-vllm-1   # or tick "stop the engine sharing the card" on Up',
+              message: 'demo-engine-1 is running on the second card; Up is refused unless it is stopped.',
+              fix: 'docker stop demo-engine-1   # or tick "stop the engine sharing the card" on Up',
             },
           ]
         : [],
@@ -1020,12 +1018,12 @@ function runAction(system, id, params) {
   if (id === 'up' || id === 'restart') {
     if (id === 'up' && !['down', 'off'].includes(state.dynamo)) return R(true, 'already running; nothing to do');
     if (id === 'up' && state.vllmRunning && !params.stop_sharing_engine)
-      return R(false, 'refused: ai-lab-vllm-qwen38-vllm-1 shares the card and is running', [
+      return R(false, 'refused: demo-engine-1 shares the card and is running', [
         {
           severity: 'error',
           code: 'dynamo.up.refused_sharing',
-          message: 'Up refused: the engine sharing the Workstation card is running.',
-          fix: 'Re-run Up with stop_sharing_engine=true, or: docker stop ai-lab-vllm-qwen38-vllm-1',
+          message: 'Up refused: the engine sharing the second card is running.',
+          fix: 'Re-run Up with stop_sharing_engine=true, or: docker stop demo-engine-1',
         },
       ]);
     if (id === 'up' && state.vllmRunning) {
@@ -1034,12 +1032,12 @@ function runAction(system, id, params) {
     goLoading();
     return R(
       true,
-      `${id === 'up' && params.stop_sharing_engine ? 'stopped ai-lab-vllm-qwen38-vllm-1\n' : ''}docker compose up -d\ncontainer ai-lab-dynamo-dynamo-frontend-1 started\ncontainer ai-lab-dynamo-dynamo-worker-1 started\nworker loading (about 4 minutes cold)`,
+      `${id === 'up' && params.stop_sharing_engine ? 'stopped demo-engine-1\n' : ''}docker compose up -d\ncontainer demo-dynamo-frontend-1 started\ncontainer demo-dynamo-worker-1 started\nworker loading (about 4 minutes cold)`,
     );
   }
   if (id === 'down') {
     state.dynamo = 'down';
-    return R(true, 'docker compose down\ncontainer ai-lab-dynamo-dynamo-worker-1 removed\ncontainer ai-lab-dynamo-dynamo-frontend-1 removed');
+    return R(true, 'docker compose down\ncontainer demo-dynamo-worker-1 removed\ncontainer demo-dynamo-frontend-1 removed');
   }
   return R(true, 'mocker profile started (CPU only)');
 }
@@ -1083,12 +1081,12 @@ const PLAY = {
   },
   switchyard: {
     wire: 'openai_chat',
-    models: ['auto-local', 'auto-flashnext', 'direct-lightning', 'direct-27b'],
+    models: ['auto-local', 'auto-mid', 'direct-small', 'direct-27b'],
     default_model: 'auto-local',
     note: 'Sent to Switchyard on :4010 with the console credential resolved server-side.',
   },
   relay: { wire: 'anthropic_messages', models: ['auto-local'], default_model: 'auto-local', note: 'Sent through the Relay gateway on :4040 (Anthropic Messages wire).' },
-  dynamo: { wire: 'openai_chat', models: ['unsloth/Qwen3.8-27B-NVFP4'], default_model: 'unsloth/Qwen3.8-27B-NVFP4', note: 'Sent to the Dynamo frontend on :8020.' },
+  dynamo: { wire: 'openai_chat', models: ['unsloth/Example-27B-NVFP4'], default_model: 'unsloth/Example-27B-NVFP4', note: 'Sent to the Dynamo frontend on :8020.' },
   flare: {
     wire: 'openai_chat',
     models: ['flare'],
@@ -1208,7 +1206,7 @@ async function api(req, res, url) {
   if (p === '/settings' && M === 'GET') return json(res, 200, state.settings);
   if (p === '/settings' && M === 'PUT') {
     for (const [k, v] of Object.entries(body.urls || {})) {
-      if (!/^http:\/\/(127\.0\.0\.1|localhost|ai-lab-[\w.-]+|litellm)(:\d+)?(\/|$)/.test(v)) return err(res, 422, 'invalid_url', `${k}: only loopback or ai-lab bus URLs are allowed`);
+      if (!/^http:\/\/(127\.0\.0\.1|localhost|demo-[\w.-]+|litellm)(:\d+)?(\/|$)/.test(v)) return err(res, 422, 'invalid_url', `${k}: only loopback or demo bus URLs are allowed`);
       state.settings.urls[k] = v;
     }
     if (body.poll_interval_s !== undefined) {
@@ -1390,7 +1388,7 @@ async function api(req, res, url) {
       const bad = validateParams(body.values || {});
       if (bad) return err(res, 422, 'invalid_params', bad);
       const w = [];
-      if ((body.values || {}).gpu_memory_utilization > 0.95) w.push('gpu_memory_utilization above 0.95 leaves almost no headroom on a card shared with vllm-qwen38.');
+      if ((body.values || {}).gpu_memory_utilization > 0.95) w.push('gpu_memory_utilization above 0.95 leaves almost no headroom on a card shared with demo-engine.');
       if ((body.values || {}).kv_cache_dtype === 'fp8') w.push('fp8 KV cache: verify output quality on your prompts.');
       return json(res, 200, { rendered: renderOverride(body.values || {}), warnings: w });
     }

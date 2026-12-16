@@ -61,7 +61,7 @@ const errors = (...a) =>
   diags(...a)
     .filter((d) => d.severity === 'error')
     .map((d) => d.message);
-const PROFILE = 'version: 1\nprofiles:\n  p1:\n    model: aitop/nemotron-lightning\n    concurrency: 2\n    requests: 8\n    isl: 128\n    osl: 64\n';
+const PROFILE = 'version: 1\nprofiles:\n  p1:\n    model: demo/small-model\n    concurrency: 2\n    requests: 8\n    isl: 128\n    osl: 64\n';
 
 test('AIPerf profiles: a valid file is clean; each rule reports on the right line', () => {
   assert.deepEqual(diags('aiperf', 'profiles', PROFILE), []);

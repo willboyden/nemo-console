@@ -80,12 +80,12 @@ const YAML_VALUES = [
   'yes',
 ];
 const TOML_VALUES = [
-  '"lightning"',
+  '"small"',
   '"judge"',
   '"nope"',
   '"litellm"',
   '"litellm_x"',
-  '"flash-next"',
+  '"mid-model"',
   '1',
   '0.5',
   'true',

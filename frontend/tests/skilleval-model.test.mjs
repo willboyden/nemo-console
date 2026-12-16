@@ -110,7 +110,7 @@ test("liftAgents: with minus without per agent and per metric (the agent's own l
     tier3: {
       agents: [
         {
-          name: 'opencode',
+          name: 'coder',
           model: 'm1',
           skill_lift: 0.5,
           with_skill: 0.8,
@@ -123,7 +123,7 @@ test("liftAgents: with minus without per agent and per metric (the agent's own l
             { nope: 1 },
           ],
         },
-        { name: 'claude-local', model: null, skill_lift: 0.12, with_skill: null, without_skill: null, metrics: [] },
+        { name: 'demo-agent', model: null, skill_lift: 0.12, with_skill: null, without_skill: null, metrics: [] },
         { name: 'ghost', skill_lift: null, with_skill: null, without_skill: null },
         { model: 'x' },
       ],
@@ -131,7 +131,7 @@ test("liftAgents: with minus without per agent and per metric (the agent's own l
   });
   assert.deepEqual(
     a.map((x) => x.name),
-    ['opencode', 'claude-local'],
+    ['coder', 'demo-agent'],
   );
   assert.ok(Math.abs(a[0].overall.delta - 0.2) < 1e-9, 'with minus without, not the stored lift');
   assert.deepEqual(

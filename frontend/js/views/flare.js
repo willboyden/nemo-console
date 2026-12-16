@@ -1,8 +1,8 @@
 import { NcView } from '../components/base.js';
 import { genericSystemView } from '../components/generic-system.js';
 import { flareExtras } from '../flare/extras.js';
-// NVIDIA Flare: NVIDIA's research-prototype inference server on the lab's sm120 GPUs (the RTX PRO 6000s, the
-// AITop100's RTX 5090) and sm121 GPUs (the DGX Sparks, one or all four). Every number is per target; the engine
+// NVIDIA Flare: NVIDIA's research-prototype inference server on sm120 GPUs and sm121 GPUs, on this machine
+// or on remote ones (one machine, or several as one engine). Every number is per target; the engine
 // counters exist only while a target serves. Since addendum 9.16 the page's own cards (js/flare/extras.js) draw the target grid, the token and
 // request rates per target, prefill vs generated vs cache-reused tokens and active vs pending requests; the generic charts keep what those
 // do not cover (targets serving, speculative-draft acceptance).

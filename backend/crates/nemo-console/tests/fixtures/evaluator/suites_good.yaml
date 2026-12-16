@@ -8,21 +8,21 @@ version: 1
 suites:
   smoke-lightning:
     description: 10 GSM8K problems on Nemotron Lightning (fast, thinking off) - proves the whole path in seconds.
-    model: aitop/nemotron-lightning
+    model: airig/nemotron-lightning
     benchmarks:
       - bench: gsm8k
         max_problems: 10
         max_tokens: 1024
   knowledge-lightning:
     description: 50 MMLU questions on Lightning - a rough knowledge sanity check.
-    model: aitop/nemotron-lightning
+    model: airig/nemotron-lightning
     benchmarks:
       - bench: mmlu
         max_problems: 50
         max_tokens: 1024
   baseline-lightning:
     description: 100 GSM8K + 100 MMLU problems on Lightning - a quick before/after baseline for engine changes.
-    model: aitop/nemotron-lightning
+    model: airig/nemotron-lightning
     benchmarks:
       - bench: gsm8k
         max_problems: 100

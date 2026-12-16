@@ -83,7 +83,7 @@ async fn test_run_end_to_end_golden_argv() {
     assert_eq!(runner.timeouts()[idx], 4800.0);
     let meta = read_json(&run_dir.join("run.json"));
     assert_eq!(meta["verdict"], "succeeded");
-    assert_eq!(meta["model"], "aitop/nemotron-lightning");
+    assert_eq!(meta["model"], "airig/nemotron-lightning");
     assert_eq!(meta["results"][0]["bench"], "gsm8k");
     assert_eq!(meta["results"][0]["score"], json!(1.0));
     assert_eq!(meta["results"][0]["samples"], 10);
@@ -92,7 +92,7 @@ async fn test_run_end_to_end_golden_argv() {
     let m = a.metrics().await.unwrap();
     let sc = m.points.iter().find(|p| p.key == "ev.score").unwrap();
     assert_eq!(sc.labels["bench"], "gsm8k");
-    assert_eq!(sc.labels["model"], "aitop/nemotron-lightning");
+    assert_eq!(sc.labels["model"], "airig/nemotron-lightning");
     assert_eq!(sc.labels.len(), 2);
     assert_eq!(sc.value, 1.0);
     let evs = a.recent_events(100).await.unwrap();

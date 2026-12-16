@@ -15,7 +15,7 @@ export const DEMOS = {
     W +
     `const ta=await editorReady(); typeInto(ta, ta.value.replace('picker = "efficient_first"','picker = "capable_first"')); const s=$('select[aria-label]'); s.value='unified'; s.dispatchEvent(new Event('change'));`,
   'config-invalid':
-    W + `const ta=await editorReady(); typeInto(ta, ta.value.replace('capable_target = "flash-next-auto"','capable_target = "nope"')); btn('Validate').click(); await until(()=>$('.validation'));`,
+    W + `const ta=await editorReady(); typeInto(ta, ta.value.replace('capable_target = "mid-auto"','capable_target = "nope"')); btn('Validate').click(); await until(()=>$('.validation'));`,
   'config-confirm':
     W + `const ta=await editorReady(); typeInto(ta, ta.value.replace('confidence_threshold = 0.5','confidence_threshold = 0.7')); btn('Apply').click(); await until(()=>$('dialog[open]'));`,
   'config-rollback':

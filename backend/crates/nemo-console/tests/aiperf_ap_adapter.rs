@@ -54,7 +54,7 @@ fn seed_run(a: &AiPerfAdapter, run_id: &str, meta: Value) -> PathBuf {
     std::fs::create_dir_all(&d).unwrap();
     let preset = run_id.splitn(3, '-').nth(2).unwrap();
     let mut base = json!({"run_id": run_id, "preset": preset, "ts": 1_700_000_000.0, "verdict": "succeeded",
-                          "model": "aitop/nemotron-lightning", "concurrency": 2});
+                          "model": "airig/nemotron-lightning", "concurrency": 2});
     for (k, v) in meta.as_object().unwrap() {
         base[k] = v.clone();
     }
@@ -537,7 +537,7 @@ fn test_the_shipped_profiles_validate_clean() {
             s.isl,
             s.osl
         ),
-        ("aitop/nemotron-lightning", 2, 8, 1, 128, 64)
+        ("airig/nemotron-lightning", 2, 8, 1, 128, 64)
     );
     assert!(
         !presets
@@ -778,7 +778,7 @@ fn test_render_argv_golden_and_runner_contract() {
         "aiperf-local",
         "profile",
         "--model",
-        "aitop/nemotron-lightning",
+        "airig/nemotron-lightning",
         "--endpoint-type",
         "chat",
         "--streaming",
@@ -815,7 +815,7 @@ fn test_render_argv_golden_and_runner_contract() {
             "aiperf-local",
             "profile",
             "--model",
-            "aitop/nemotron-lightning",
+            "airig/nemotron-lightning",
             "--endpoint-type",
             "chat",
             "--streaming"

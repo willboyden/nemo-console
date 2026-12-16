@@ -49,8 +49,8 @@ test('empty topology and text alternative', () => {
 
 test('wrapLabel wraps to two lines and ellipsises long real-world labels', () => {
   assert.deepEqual(wrapLabel('LiteLLM router'), ['LiteLLM router']);
-  assert.deepEqual(wrapLabel('Open WebUI, opencode, agents)'), ['Open WebUI,', 'opencode, agents)']);
-  const w = wrapLabel('vLLM Qwen3.8 (shares the Workstation card with Dynamo)');
+  assert.deepEqual(wrapLabel('Open WebUI, code-cli, agents)'), ['Open WebUI,', 'code-cli, agents)']);
+  const w = wrapLabel('vLLM Example (shares the second card with Dynamo)');
   assert.equal(w.length, 2);
   assert.ok(w.every((l) => l.length <= 20));
   assert.match(w[1], /…$/);

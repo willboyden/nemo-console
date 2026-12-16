@@ -591,7 +591,7 @@ impl SystemAdapter for FlareAdapter {
             state: if p.ran { "running" } else { "absent" }.into(),
             image: None,
             detail: Some(if p.ran {
-                "the lab launcher (inference/flare/flare.sh): checks the GPUs, starts and stops Flare, reaches the AITop100 and the Sparks over ssh".to_owned()
+                "the lab launcher (inference/flare/flare.sh): checks the GPUs, starts and stops Flare, reaches the remote GPU machines over ssh".to_owned()
             } else if p.err.is_empty() {
                 format!("{LAUNCHER} is not on the console's PATH")
             } else {

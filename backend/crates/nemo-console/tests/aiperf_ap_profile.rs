@@ -107,7 +107,7 @@ async fn test_profile_starts_in_the_background_with_golden_args() {
         "aiperf-local",
         "profile",
         "--model",
-        "aitop/nemotron-lightning",
+        "airig/nemotron-lightning",
         "--endpoint-type",
         "chat",
         "--streaming",

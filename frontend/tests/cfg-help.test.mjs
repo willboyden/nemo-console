@@ -64,7 +64,7 @@ test('every field of every mock config file has a description', () => {
 });
 
 test('patterns: the most specific entry wins; * is a key, # an index, ** the rest', () => {
-  assert.ok(globMatch('*--config.y*ml', 'lab-input-output--config.yml'));
+  assert.ok(globMatch('*--config.y*ml', 'demo-input-output--config.yml'));
   assert.ok(globMatch('*--config.y*ml', 'x--config.yaml'));
   assert.ok(!globMatch('*--config.y*ml', 'x--prompts.yml'));
   assert.ok(!globMatch('routes', 'routes.bak'));

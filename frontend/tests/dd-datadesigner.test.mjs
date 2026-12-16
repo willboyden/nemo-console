@@ -133,7 +133,7 @@ test('actions: create is disruptive (confirm required), refused while a run is l
   assert.equal(cm.status, 422, 'check_models is disruptive: confirm required');
   const cmOk = await (await post('/systems/datadesigner/actions/check_models', { params: {}, confirm: true })).json();
   assert.equal(cmOk.ok, true);
-  assert.match(cmOk.output, /lab-text/);
+  assert.match(cmOk.output, /demo-text/);
   const sc = await (await post('/systems/datadesigner/actions/show_config', { params: {}, confirm: false })).json();
   assert.match(sc.output, /model_providers\.yaml/);
   assert.match(sc.output, /LITELLM_DD_KEY/);

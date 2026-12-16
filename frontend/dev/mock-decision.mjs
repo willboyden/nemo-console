@@ -289,7 +289,7 @@ export function decisionStatus(checked_at, mode = 'up') {
     }[mode],
     endpoints: mode === 'up' ? [{ name: 'Decisions', url: 'http://127.0.0.1:8037/v1/systemone', role: 'api', auth: 'none' }] : [],
     components: [
-      { kind: 'process', name: 'decision-local', state: mode === 'not_installed' ? 'absent' : 'running', image: null, detail: 'the lab launcher: checks the card, starts and stops the lane' },
+      { kind: 'process', name: 'decision-local', state: mode === 'not_installed' ? 'absent' : 'running', image: null, detail: 'the launcher: checks the card, starts and stops the lane' },
       ...(mode === 'not_installed'
         ? []
         : [c('engine', run ? 'running' : 'absent', 'vLLM on an internal network'), c('recording gateway', run ? 'running' : 'absent', 'writes one metadata line and one trace per decision')]),
@@ -305,7 +305,7 @@ export function decisionStatus(checked_at, mode = 'up') {
                 {
                   severity: 'error',
                   code: 'decision.not_installed',
-                  message: "The lab launcher is not on the console's PATH. (mock)",
+                  message: "The launcher is not on the console's PATH. (mock)",
                   fix: 'ln -s <lab>/inference/vllm-nemotron-decision/decision.sh ~/.local/bin/decision-local',
                 },
               ],
@@ -345,11 +345,11 @@ export const DECISION_SPECS = [
 }));
 export const DECISION_FILES = {
   'decision/compose': `# The decision lane (mock copy, trimmed). Read-only in the console.
-name: ai-lab-decision
+name: demo-decision
 services:
   decision:
     image: python:3.13-slim
-    container_name: ai-lab-decision-gw
+    container_name: demo-decision-gw
     command: ["python", "-I", "/gateway/gateway.py"]
     environment:
       ENGINE: decision-engine:8000
