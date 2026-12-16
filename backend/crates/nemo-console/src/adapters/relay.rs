@@ -598,15 +598,29 @@ pub fn parse_atof_line(raw: &[u8]) -> Option<SystemEvent> {
 
 // ── routes.toml semantic validation (mirrors the Switchyard schema_version-1 language) ──────────
 
-const CLIENT_FIELDS: [&str; 5] = [
+const CLIENT_FIELDS: [&str; 6] = [
     "format",
     "base_url",
     "api_key_env",
     "forward_auth",
     "max_retries",
+    "timeout_ms",
+];
+// Decision models as judges: plugin 0.4 (Relay 1.0) and later.
+const DECISION_CLIENT_FIELDS: [&str; 4] = ["format", "endpoint", "api_key_env", "timeout_ms"];
+const DECISION_TARGET_FIELDS: [&str; 2] = ["id", "decision_client"];
+const DECISION_FIELDS: [&str; 4] = ["cutoff", "apply_cutoff_to", "instructions", "choices"];
+const DECISION_FORMATS: [&str; 2] = ["system_one", "openai_decisions"];
+/// Settings of an LLM judge, which a decision model does not take.
+const LLM_JUDGE_FIELDS: [&str; 5] = [
+    "base_threshold",
+    "threshold_step",
+    "prompt",
+    "response_format_type",
+    "max_output_tokens",
 ];
 const TARGET_FIELDS: [&str; 3] = ["id", "llm_client", "system_prompt"];
-const ROUTE_FIELDS: [&str; 13] = [
+const ROUTE_FIELDS: [&str; 14] = [
     "id",
     "type",
     "capable_target",
@@ -617,14 +631,46 @@ const ROUTE_FIELDS: [&str; 13] = [
     "context_window",
     "tool_calling",
     "reasoning",
+    "vision",
     "handoff_notes",
     "classifier",
     "target",
 ];
-const CLASSIFIER_FIELDS: [&str; 3] = ["target", "base_threshold", "max_output_tokens"];
+/// What an `llm_classifier` route takes besides the common fields.
+const LLM_CLASSIFIER_FIELDS: [&str; 16] = [
+    "mode",
+    "classifier_target",
+    "strong_target",
+    "weak_target",
+    "base_threshold",
+    "threshold_step",
+    "unmatched_steps",
+    "classify_trigger",
+    "message_hash_fallback",
+    "fail_open",
+    "judge_deadline_ms",
+    "max_output_tokens",
+    "response_format_type",
+    "prompt",
+    "decision",
+    "escalation",
+];
+const CLASSIFIER_FIELDS: [&str; 10] = [
+    "target",
+    "base_threshold",
+    "threshold_step",
+    "max_output_tokens",
+    "recent_turn_window",
+    "fail_open",
+    "judge_deadline_ms",
+    "prompt",
+    "response_format_type",
+    "decision",
+];
+const TRIGGERS: [&str; 3] = ["every_request", "user_turn", "new_session"];
 const PLUGIN_REJECTED: [&str; 2] = ["capable_system_prompt", "efficient_system_prompt"];
 const FORMATS: [&str; 2] = ["anthropic_messages", "openai_chat"];
-const ROUTE_TYPES: [&str; 2] = ["passthrough", "stage_router"];
+const ROUTE_TYPES: [&str; 3] = ["passthrough", "stage_router", "llm_classifier"];
 
 static URL_RE: LazyLock<regex::Regex> =
     LazyLock::new(|| re(r"^https?://([^/?#]*)(?:[/?#][^\s\\]*)?$"));
@@ -727,6 +773,209 @@ fn eq_one(v: Option<&TomlVal>) -> bool {
     }
 }
 
+fn unit(v: &TomlVal) -> bool {
+    match v {
+        TomlVal::Int(i) => (0..=1).contains(i),
+        TomlVal::Float(f) => (0.0..=1.0).contains(f),
+        _ => false,
+    }
+}
+
+/// The `[decision_clients.*]` and `[decision_targets.*]` tables. A decision endpoint gets the text being judged, so the
+/// same containment rule applies to it as to a `base_url`.
+fn decision_tables(
+    clients: &IndexMap<String, Table>,
+    targets: &IndexMap<String, Table>,
+    err: &mut dyn FnMut(Severity, String, &str),
+) {
+    let unknown = |h: &str, k: &str| {
+        format!(
+            "{h}: unknown field {}; the plugin rejects unknown fields",
+            str_repr(k)
+        )
+    };
+    for (name, c) in clients {
+        let h = format!("decision_clients.{name}");
+        if !matches!(c.get("format"), Some(TomlVal::Str(f)) if DECISION_FORMATS.contains(&f.as_str()))
+        {
+            err(
+                Severity::Error,
+                format!("{h}: format must be one of ['system_one', 'openai_decisions']"),
+                &h,
+            );
+        }
+        let bad = match c.get("endpoint") {
+            Some(TomlVal::Str(u)) => base_url_problem(u),
+            _ => Some("must be an http(s) URL".to_owned()),
+        };
+        if let Some(bad) = bad {
+            err(Severity::Error, format!("{h}: endpoint {bad}"), &h);
+        }
+        if !matches!(c.get("api_key_env"), Some(TomlVal::Str(s)) if ENV_NAME.is_match(s)) {
+            err(
+                Severity::Error,
+                format!(
+                    "{h}: api_key_env must be an environment variable NAME (e.g. DECISION_API_KEY), never a value; the \
+                     gateway does not start unless that variable is set"
+                ),
+                &h,
+            );
+        }
+        if !matches!(c.get("timeout_ms"), Some(TomlVal::Int(i)) if *i > 0) {
+            err(
+                Severity::Error,
+                format!("{h}: timeout_ms must be a positive integer"),
+                &h,
+            );
+        }
+        for k in c.keys() {
+            if k == "api_key" || k == "apikey" {
+                err(
+                    Severity::Error,
+                    format!(
+                        "{h}: literal API keys are not allowed; use api_key_env = \"ENV_NAME\""
+                    ),
+                    &h,
+                );
+            } else if !DECISION_CLIENT_FIELDS.contains(&k.as_str()) {
+                err(Severity::Warn, unknown(&h, k), &h);
+            }
+        }
+    }
+    for (name, t) in targets {
+        let h = format!("decision_targets.{name}");
+        if !matches!(t.get("id"), Some(TomlVal::Str(s)) if !s.is_empty()) {
+            err(
+                Severity::Error,
+                format!("{h}: id must be a non-empty string"),
+                &h,
+            );
+        }
+        let cl = t.get("decision_client");
+        if !matches!(cl, Some(TomlVal::Str(s)) if clients.contains_key(s)) {
+            err(
+                Severity::Error,
+                format!(
+                    "{h}: decision_client {} is not defined under [decision_clients]",
+                    repr_opt(cl)
+                ),
+                &h,
+            );
+        }
+        for k in t.keys() {
+            if !DECISION_TARGET_FIELDS.contains(&k.as_str()) {
+                err(Severity::Warn, unknown(&h, k), &h);
+            }
+        }
+    }
+}
+
+/// The settings of a route's judge: `holder` is the `[routes.X.classifier]` table of a stage router or the
+/// `llm_classifier` route itself, `h` its name.
+fn judge_settings(
+    holder: &Table,
+    h: &str,
+    asks_decision: bool,
+    err: &mut dyn FnMut(Severity, String, &str),
+) {
+    let decision = holder.get("decision");
+    if decision.is_some() || asks_decision {
+        for k in LLM_JUDGE_FIELDS {
+            if holder.contains_key(k) {
+                err(
+                    Severity::Error,
+                    format!(
+                        "{h}: {k} is a setting of an LLM judge; a decision model does not take it"
+                    ),
+                    h,
+                );
+            }
+        }
+    }
+    for (f, least) in [("recent_turn_window", 0), ("judge_deadline_ms", 1)] {
+        if let Some(v) = holder.get(f)
+            && !matches!(v, TomlVal::Int(i) if *i >= least)
+        {
+            err(
+                Severity::Error,
+                format!("{h}: {f} must be a whole number of at least {least}"),
+                h,
+            );
+        }
+    }
+    let Some(decision) = decision else { return };
+    let dh = format!("{h}.decision");
+    let TomlVal::Table(d) = decision else {
+        err(Severity::Error, format!("{dh} must be a table"), h);
+        return;
+    };
+    if !asks_decision {
+        err(
+            Severity::Error,
+            format!("{dh}: the judge is not one of the [decision_targets.*] entries"),
+            &dh,
+        );
+    }
+    if d.get("cutoff").is_some_and(|c| !unit(c)) {
+        err(
+            Severity::Error,
+            format!("{dh}: cutoff must be a number between 0 and 1"),
+            &dh,
+        );
+    }
+    // the plugin's own choices when the table names none
+    let mut ids: Vec<&str> = vec!["capable", "efficient"];
+    if let Some(choices) = d.get("choices") {
+        ids.clear();
+        let list = match choices {
+            TomlVal::Array(a) => a.as_slice(),
+            _ => &[],
+        };
+        for c in list {
+            if let TomlVal::Table(c) = c
+                && let Some(TomlVal::Str(id)) = c.get("id")
+                && !id.is_empty()
+                && !ids.contains(&id.as_str())
+            {
+                ids.push(id);
+            }
+        }
+        if ids.len() != list.len() || ids.len() < 2 {
+            err(
+                Severity::Error,
+                format!(
+                    "{dh}: choices must be a list of at least two {{ id, description }} tables with different ids"
+                ),
+                &dh,
+            );
+        }
+    }
+    if let Some(v) = d.get("apply_cutoff_to")
+        && !matches!(v, TomlVal::Str(s) if ids.contains(&s.as_str()))
+    {
+        err(
+            Severity::Error,
+            format!(
+                "{dh}: apply_cutoff_to {} is not the id of one of the choices",
+                v.repr()
+            ),
+            &dh,
+        );
+    }
+    for k in d.keys() {
+        if !DECISION_FIELDS.contains(&k.as_str()) {
+            err(
+                Severity::Warn,
+                format!(
+                    "{dh}: unknown field {}; the plugin rejects unknown fields",
+                    str_repr(k)
+                ),
+                &dh,
+            );
+        }
+    }
+}
+
 /// `validate_routes_semantics(text)`; an `Err` is an exception the Python lets escape (unhashable values).
 pub fn validate_routes_semantics(text: &str) -> Result<Vec<Diagnostic>, AdapterError> {
     let lines = py_splitlines(text);
@@ -763,7 +1012,16 @@ pub fn validate_routes_semantics(text: &str) -> Result<Vec<Diagnostic>, AdapterE
         );
     }
     for k in data.keys() {
-        if !["schema_version", "llm_clients", "targets", "routes"].contains(&k.as_str()) {
+        if ![
+            "schema_version",
+            "llm_clients",
+            "targets",
+            "routes",
+            "decision_clients",
+            "decision_targets",
+        ]
+        .contains(&k.as_str())
+        {
             push(
                 &mut diags,
                 Severity::Warn,
@@ -795,6 +1053,11 @@ pub fn validate_routes_semantics(text: &str) -> Result<Vec<Diagnostic>, AdapterE
     let clients = table("llm_clients", &mut diags);
     let targets = table("targets", &mut diags);
     let routes = table("routes", &mut diags);
+    let decision_clients = table("decision_clients", &mut diags);
+    let decision_targets = table("decision_targets", &mut diags);
+    decision_tables(&decision_clients, &decision_targets, &mut |sev, msg, h| {
+        push(&mut diags, sev, msg, Some(h));
+    });
     if routes.is_empty() {
         push(
             &mut diags,
@@ -950,7 +1213,7 @@ pub fn validate_routes_semantics(text: &str) -> Result<Vec<Diagnostic>, AdapterE
             _ => None,
         })
     };
-    let types = "['passthrough', 'stage_router']";
+    let types = "['passthrough', 'stage_router', 'llm_classifier']";
     let mut route_ids: IndexMap<String, String> = IndexMap::new();
     for (rname, r) in &routes {
         let h = format!("routes.{rname}");
@@ -1003,7 +1266,11 @@ pub fn validate_routes_semantics(text: &str) -> Result<Vec<Diagnostic>, AdapterE
             }
         }
         for k in r.keys() {
-            if !ROUTE_FIELDS.contains(&k.as_str()) && !PLUGIN_REJECTED.contains(&k.as_str()) {
+            let known = ROUTE_FIELDS.contains(&k.as_str())
+                || PLUGIN_REJECTED.contains(&k.as_str())
+                || (rtype_s == Some("llm_classifier")
+                    && LLM_CLASSIFIER_FIELDS.contains(&k.as_str()));
+            if !known {
                 push(
                     &mut diags,
                     Severity::Warn,
@@ -1088,13 +1355,66 @@ pub fn validate_routes_semantics(text: &str) -> Result<Vec<Diagnostic>, AdapterE
                 }
             }
         }
+        if rtype_s == Some("llm_classifier") {
+            // only the capability mode is checked in depth; the other modes name their targets elsewhere
+            if r.get("mode")
+                .is_none_or(|m| matches!(m, TomlVal::Str(s) if s == "capability"))
+            {
+                for f in ["strong_target", "weak_target"] {
+                    if let Some(tv) = need(f, &mut diags) {
+                        used.push(tv);
+                    }
+                }
+                let judge = r.get("classifier_target");
+                let decides =
+                    matches!(judge, Some(TomlVal::Str(s)) if decision_targets.contains_key(s));
+                if !decides && let Some(tv) = need("classifier_target", &mut diags) {
+                    used.push(tv);
+                }
+                let mut err = |sev, msg, h: &str| push(&mut diags, sev, msg, Some(h));
+                judge_settings(r, &h, decides, &mut err);
+                if !decides && !r.get("base_threshold").is_some_and(unit) {
+                    err(
+                        Severity::Error,
+                        format!("{h}: base_threshold must be a number between 0 and 1"),
+                        &h,
+                    );
+                }
+                let trigger = r.get("classify_trigger");
+                if let Some(v) = trigger
+                    && !matches!(v, TomlVal::Str(s) if TRIGGERS.contains(&s.as_str()))
+                {
+                    err(
+                        Severity::Error,
+                        format!(
+                            "{h}: classify_trigger must be one of ['every_request', 'user_turn', 'new_session']"
+                        ),
+                        &h,
+                    );
+                }
+                if matches!(r.get("message_hash_fallback"), Some(TomlVal::Bool(true)))
+                    && !matches!(trigger, Some(TomlVal::Str(s)) if s != "every_request")
+                {
+                    err(
+                        Severity::Error,
+                        format!(
+                            "{h}: message_hash_fallback needs classify_trigger = \"new_session\" or \"user_turn\""
+                        ),
+                        &h,
+                    );
+                }
+            }
+        }
         if let Some(cl) = r.get("classifier") {
             let ch = format!("routes.{rname}.classifier");
             match cl {
                 TomlVal::Table(cl) => {
                     let tv = cl.get("target");
+                    let decides =
+                        matches!(tv, Some(TomlVal::Str(s)) if decision_targets.contains_key(s));
                     match tv {
                         Some(TomlVal::Str(s)) if targets.contains_key(s) => used.push(s.clone()),
+                        _ if decides => {}
                         _ => push(
                             &mut diags,
                             Severity::Error,
@@ -1105,6 +1425,9 @@ pub fn validate_routes_semantics(text: &str) -> Result<Vec<Diagnostic>, AdapterE
                             Some(&ch),
                         ),
                     }
+                    judge_settings(cl, &ch, decides, &mut |sev, msg, h| {
+                        push(&mut diags, sev, msg, Some(h));
+                    });
                     for k in cl.keys() {
                         if !CLASSIFIER_FIELDS.contains(&k.as_str()) {
                             push(
@@ -1167,6 +1490,9 @@ pub struct PluginsSummary {
     pub dynamic_manifests: usize,
     pub attestation: Option<String>,
     pub trusted_keys: usize,
+    /// The exceptions for single plugins (`[plugins.policy.overrides."id"]`, `[[plugins.policy.rules]]`) that ask for
+    /// less than a signature: where, and what they ask for.
+    pub weaker: Vec<(String, String)>,
     pub atof: bool,
     pub atif: bool,
     pub otel: bool,
@@ -1260,6 +1586,26 @@ pub fn summarize_plugins_toml(text: &str) -> PluginsSummary {
         Some(TomlVal::Array(a)) => a.len(),
         _ => 0,
     };
+    // an exception that only approves one artifact (`artifact_sha256`) or names keys leaves the signature required
+    let mut weaker = |place: String, effect: &TomlVal| {
+        if let Some(att) = effect.as_table().and_then(|t| t.get("attestation"))
+            && att.as_str() != Some("signature_required")
+            && s.weaker.len() < 8
+        {
+            let asks = char_prefix(&att.py_str(), 40).to_owned();
+            s.weaker.push((char_prefix(&place, 80).to_owned(), asks));
+        }
+    };
+    if let Some(TomlVal::Table(overrides)) = policy.get("overrides") {
+        for (id, effect) in overrides {
+            weaker(format!("plugins.policy.overrides.{id}"), effect);
+        }
+    }
+    if let Some(TomlVal::Array(rules)) = policy.get("rules") {
+        for (i, rule) in rules.iter().enumerate() {
+            weaker(format!("plugins.policy.rules[{i}]"), rule);
+        }
+    }
     s
 }
 
@@ -2386,6 +2732,23 @@ impl SystemAdapter for RelayAdapter {
                         "Local security policy: signature enforcement settings are a human decision. In \
                          ~/.config/nemo-relay/plugins.toml set [plugins.policy.defaults] attestation = \
                          \"signature_required\" with your trusted_public_keys; the console shows a diff only."
+                            .into(),
+                    ),
+                ));
+            }
+            for (place, asks) in &summary.weaker {
+                problems.push(Problem::new(
+                    Severity::Error,
+                    "relay.plugin.attestation_weak",
+                    format!(
+                        "{place} sets attestation to {}, not 'signature_required': for that plugin the signature \
+                         is not enforced.",
+                        str_repr(asks)
+                    ),
+                    Some(
+                        "Local security policy: signature enforcement settings are a human decision. Remove the \
+                         attestation line of that exception in ~/.config/nemo-relay/plugins.toml; an exception may \
+                         still approve one artifact with artifact_sha256."
                             .into(),
                     ),
                 ));

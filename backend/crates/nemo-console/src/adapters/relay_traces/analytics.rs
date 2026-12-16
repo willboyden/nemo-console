@@ -319,6 +319,7 @@ pub fn analytics(snap: &Snapshot, q: &AnalyticsQuery, lb: &Labels, now_us: i64) 
             && !rows.iter().any(|&r| {
                 core.span(r)
                     .is_some_and(|s| s.has(bit::IS_LLM) && in_window(s.first_us()))
+                    && !core.inner(r)
                     && model_ok(r)
             })
         {
@@ -339,7 +340,7 @@ pub fn analytics(snap: &Snapshot, q: &AnalyticsQuery, lb: &Labels, now_us: i64) 
         for &r in rows {
             let Some(s) = core.span(r) else { continue };
             let ts = s.first_us();
-            if !in_window(ts) {
+            if !in_window(ts) || core.inner(r) {
                 continue;
             }
             let failed = s.has(bit::ERROR);
@@ -484,8 +485,8 @@ pub fn analytics(snap: &Snapshot, q: &AnalyticsQuery, lb: &Labels, now_us: i64) 
                 *r_decisions
                     .entry((route, decision_label(store, m, lb), served))
                     .or_insert(0) += 1;
-            } else if m.name == lb.llm_call {
-                // the call that decides the route is the judge call
+            } else if m.name == lb.llm_call || m.name == lb.decision_call {
+                // the call that decides the route is the judge call (to an LLM, or to a decision model)
                 if mark_sym(store, m, Key::CallRole) == lb.routing {
                     judge_calls += 1;
                     let outcome = mark_sym(store, m, Key::Outcome);

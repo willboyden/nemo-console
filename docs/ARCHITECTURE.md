@@ -567,8 +567,20 @@ machine. Decision record: ADR 0021.
     status: "ok"|"error"|"open", spans, llm_calls, tool_calls, tool_errors, marks, subagents, models: [..<=8],
     input_tokens, output_tokens, cached_tokens, reasoning_tokens, total_tokens, max_input_tokens, ttfc_ms,
     routing: {algorithm, route, decision, served_model, overhead_ms, errors} | null,
-    error: {type, phase} | null, has_trajectory}`. A trace is `error` when any of its spans is; `open` when its root
-    has no end and nothing failed.
+    error: {type, phase} | null, has_trajectory}`. A trace is `error` when any of its spans is (the parts of a
+    routed call excepted, next line); `open` when its root has no end and nothing failed.
+  * Relay 1.0 with the Switchyard plugin 0.4 writes scopes INSIDE the gateway's LLM span: `libsy.client_call` (an LLM
+    span of its own, with the same tokens), `libsy.upstream_attempt` and `libsy.decision_client_call`. Below an LLM span
+    they are parts of that one call: `spans` counts them and the detail shows them, but they are no LLM call, add no
+    tokens or model, and a failed one (a judge that was down, an attempt that was retried) is no failure of the trace.
+    With no LLM span above it, a `libsy.client_call` counts like any other. A trajectory's steps for such a call are
+    left out of `steps` and of the totals under the same rule (the other steps keep their `step_id`). Added 2026-12-15;
+    captures of Relay 0.11 read as before.
+  * A routing `decision` is the mark's own decision or tier when it has one; else `fallback`, `passthrough`,
+    `above_threshold` / `below_threshold` (an LLM judge's score that the small model can do it), the choice of a decision
+    model (`capable`, `efficient`, ...), `fail_open` (the judge failed) or `routed`. `routing.judge` counts calls to an
+    LLM judge (`switchyard.routing.llm_call` with role `routing`) and to a decision model
+    (`switchyard.routing.decision_call`).
   * `Span`: `{id, parent_id, name, category, subtype, role, flags: [..], start_ts, end_ts, duration_ms, status, depth,
     turn_index, llm: Llm | null, tool: {name, call_id, type, mcp} | null, error: {type, status_code} | null,
     content_available, size_bytes}` with `Llm = {model, served_model, provider, api, stream, input_tokens,

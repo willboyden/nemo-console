@@ -201,6 +201,8 @@ pub struct Derived {
     /// Per span row: its trace ([`NO_ROW`] for a placeholder row).
     pub trace_of: Vec<u32>,
     pub depth: Vec<u16>,
+    /// Per span row: it is a part of the LLM call above it ([`inner_calls`]), so it is not counted again.
+    pub inner: Vec<bool>,
     /// Traces by `t0_us`, oldest first.
     pub traces: Vec<TraceRow>,
     /// Mark rows grouped by trace, earliest first; marks of no known span come last.
@@ -226,11 +228,18 @@ pub struct Labels {
     pub above: Sym,
     pub below: Sym,
     pub routed: Sym,
+    pub capable: Sym,
+    pub efficient: Sym,
+    pub fail_open: Sym,
     pub requested: Sym,
     pub decision: Sym,
     pub overhead: Sym,
     pub error: Sym,
     pub llm_call: Sym,
+    /// A call to a decision model used as the judge (plugin 0.4).
+    pub decision_call: Sym,
+    /// The Switchyard scopes inside one gateway call (plugin 0.4).
+    pub inner: [Sym; 3],
     pub subagent: Sym,
     pub ok: Sym,
     pub routing: Sym,
@@ -246,16 +255,58 @@ impl Labels {
             above: s("above_threshold"),
             below: s("below_threshold"),
             routed: s("routed"),
+            capable: s("capable"),
+            efficient: s("efficient"),
+            fail_open: s("fail_open"),
             requested: s("switchyard.routing.requested"),
             decision: s("switchyard.routing.decision"),
             overhead: s("switchyard.routing.overhead"),
             error: s("switchyard.routing.error"),
             llm_call: s("switchyard.routing.llm_call"),
+            decision_call: s("switchyard.routing.decision_call"),
+            inner: INNER_SCOPES.map(&mut s),
             subagent: s("subagent"),
             ok: s("ok"),
             routing: s("routing"),
         }
     }
+}
+
+/// What the Switchyard plugin 0.4 (Relay 1.0) reports below the gateway's LLM span: the call to the chosen model (an
+/// LLM span of its own, with the same tokens), each HTTP attempt, and the call to a decision model.
+const INNER_SCOPES: [&str; 3] = [
+    "libsy.client_call",
+    "libsy.upstream_attempt",
+    "libsy.decision_client_call",
+];
+
+/// Which rows are such a part of an LLM span above them. One request is one LLM call: its tokens are counted once, at
+/// the outer span, and a part that failed (a judge that was down, an attempt that was retried) is no failure of the
+/// request. The same scope without an LLM span above it stands for itself.
+fn inner_calls(spans: &ChunkVec<SpanRec>, by_id: &HashMap<Id, u32>, lb: &Labels) -> Vec<bool> {
+    let part = |s: &SpanRec| s.name.is_some() && lb.inner.contains(&s.name);
+    (0..spans.len())
+        .map(|i| {
+            let Some(mut s) = spans.get(i).filter(|s| part(s)) else {
+                return false;
+            };
+            // an attempt is below its client call, which is below the gateway's span: a short walk
+            for _ in 0..8 {
+                let Some(up) = by_id
+                    .get(&s.parent)
+                    .and_then(|&p| spans.get(p as usize))
+                    .filter(|p| p.live())
+                else {
+                    return false;
+                };
+                if !part(up) {
+                    return up.has(bit::IS_LLM);
+                }
+                s = up;
+            }
+            false
+        })
+        .collect()
 }
 
 /// The fields of one mark.
@@ -294,8 +345,8 @@ pub fn mark_bool(store: &Store, m: &MarkRec, key: Key) -> Option<bool> {
 }
 
 /// What a routing decision mark decided, as a label. The mark's own `decision` or `tier` when the capture has one;
-/// otherwise what its other fields say: a fallback, a passthrough route, or on which side of the classifier's
-/// threshold the request fell.
+/// otherwise what its other fields say: a fallback, a passthrough route, on which side of the LLM judge's threshold
+/// the request fell, the tier a decision model chose, or that the judge failed (`fail_open`).
 #[must_use]
 pub fn decision_label(store: &Store, m: &MarkRec, lb: &Labels) -> Sym {
     let own = mark_sym(store, m, Key::Decision);
@@ -316,8 +367,21 @@ pub fn decision_label(store: &Store, m: &MarkRec, lb: &Labels) -> Sym {
         mark_num(store, m, Key::Score),
         mark_num(store, m, Key::Threshold),
     ) {
-        (Some(s), Some(t)) if s >= t => lb.above,
-        (Some(_), Some(_)) => lb.below,
+        (Some(s), Some(t)) if s >= t => return lb.above,
+        (Some(_), Some(_)) => return lb.below,
+        _ => {}
+    }
+    let verdict = mark_sym(store, m, Key::Verdict);
+    if verdict.is_some() {
+        return verdict;
+    }
+    match (
+        mark_num(store, m, Key::CapableScore),
+        mark_num(store, m, Key::CapableThreshold),
+    ) {
+        (Some(s), Some(t)) if s > t => lb.capable,
+        (Some(_), Some(_)) => lb.efficient,
+        _ if mark_sym(store, m, Key::EvidenceSource) == lb.fail_open => lb.fail_open,
         _ => lb.routed,
     }
 }
@@ -346,6 +410,7 @@ pub fn derive(ing: &Ingest, lb: &Labels) -> Derived {
     let spans = &store.spans;
     let n = spans.len();
     let g = group(spans, &ing.span_by_id);
+    let inner = inner_calls(spans, &ing.span_by_id, lb);
     // rows in trace order: by root row, then by time
     let mut order: Vec<u32> = (0..n)
         .filter(|&i| g.root[i] != NO_ROW)
@@ -431,6 +496,9 @@ pub fn derive(ing: &Ingest, lb: &Labels) -> Derived {
             }
             if b != NO_TS && (t.last_us == NO_TS || b > t.last_us) {
                 t.last_us = b;
+            }
+            if inner[i as usize] {
+                continue; // a part of the LLM call above it, which is counted
             }
             if s.has(bit::ERROR) {
                 if !any_error {
@@ -735,6 +803,7 @@ pub fn derive(ing: &Ingest, lb: &Labels) -> Derived {
     d.order = order;
     d.trace_of = trace_of;
     d.depth = g.depth;
+    d.inner = inner;
     d.traces = traces;
     d.by_id = by_id;
     d

@@ -19,6 +19,10 @@ implemented / verified-live / unverified defined in the README.
   `[decision_targets.*]`, hold a decision endpoint to the same loopback-or-service-name rule as every upstream address,
   and let only a classifier name a decision model. The authoritative dry run passes a placeholder for each key variable
   the file names, never a real value: 0.4.0 refuses to load a file whose variables are unset.
+- **Relay routes editor: plugin 0.4's schema.** The Relay validator knows `llm_classifier` routes,
+  `[decision_clients.*]`, `[decision_targets.*]` and `[routes.*.decision]`: a decision endpoint is held to the same
+  loopback-or-service-name rule as every upstream, only a judge may be a decision model, and LLM-judge settings next to
+  one are refused as the plugin refuses them. `vision` and other known fields no longer draw a warning.
 - **Relay runtime** (addendum 9.17, Relay 0.11). **Gateway resources** on the Capture tab: the gateway process's CPU, memory (resident and cgroup), threads and open files, disk I/O, the filesystem its event files sit on, pressure and limit events, and the Switchyard plugin's routing requests, failures, overhead p95 and tokens/s, over 1 h, 24 h or 7 d. Read from Prometheus with fixed queries (new `relay.gw_*`, `relay.route_*`, `relay.atof_fs_*` metric keys) when Relay's `resource_metrics` component runs; its freshness comes from the samples in the event log, and the capture matrix gains its row. **Runtime diagnostics** (admins only, `/systems/relay/diagnostics`): totals, failures per component, recent events (codes only, never event detail), loss counters and recorder memory, read through `nemo-relay diagnostics`; cross-site requests are refused before anything runs.
 - **Charts, wave 4** (addendum 9.16). **NeMo Guardrails:** each config's rail pipeline (input rails, main model, output
   rails, streaming; flow names only, from `/systems/guardrails/rails`), a probe matrix over check runs (expected vs
@@ -64,6 +68,18 @@ implemented / verified-live / unverified defined in the README.
   Hermes agents' own, step by step. **Capture**: which of Relay's capture levels are switched on, what was observed for
   each, and what a reader of the traces is missing. Charts are dependency-free SVG; the CSP is unchanged.
 - Seven settings `RELAY_TRACE_*` (OPERATIONS), and the optional `relay_hermes_dir` path.
+
+### Fixed
+
+- **Relay's trust display reads exceptions.** A `[plugins.policy.overrides."id"]` or `[[plugins.policy.rules]]` entry
+  that asks for less than `signature_required` is reported like a weak default; before, only the default was read. One
+  that only approves an artifact (`artifact_sha256`, Relay 1.0) is fine. `plugins.toml` stays read-only.
+- **Relay 1.0 (Switchyard plugin 0.4) is counted correctly**, next to Relay 0.11 (addendum 9.12). Relay 1.0 reports the
+  call to the chosen model as a second LLM span inside the gateway's, so traces, sessions, analytics and trajectories
+  counted every routed call and its tokens twice, under a model with no name. Such a span is now shown but not counted,
+  and a failed part of a call that succeeded (a judge that was down, an attempt that was retried) no longer marks the
+  trace as an error. Calls to a decision model count as judge calls, routing decisions made by one say `capable` or
+  `efficient`, and `fail_open` says that the judge failed.
 
 ### Security
 

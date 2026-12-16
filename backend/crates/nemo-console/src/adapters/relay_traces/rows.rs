@@ -338,10 +338,16 @@ pub enum Key {
     /// Routing evidence (classifier score and its threshold): used for analytics, never returned in `Mark.data`.
     Score,
     Threshold,
+    /// The same of a decision model: the probability of the capable choice, its cutoff, and the choice it made.
+    CapableScore,
+    CapableThreshold,
+    Verdict,
+    /// Where the evidence came from (`fail_open` = the judge failed).
+    EvidenceSource,
 }
 
 impl Key {
-    /// The key in `Mark.data`; `None` for the two internal ones.
+    /// The key in `Mark.data`; `None` for the internal ones (the routing evidence).
     #[must_use]
     pub fn name(self) -> Option<&'static str> {
         Some(match self {
@@ -369,7 +375,12 @@ impl Key {
             Key::UpstreamStatus => "upstream_status",
             Key::ChunkIndex => "chunk_index",
             Key::FallbackUsed => "fallback_used",
-            Key::Score | Key::Threshold => return None,
+            Key::Score
+            | Key::Threshold
+            | Key::CapableScore
+            | Key::CapableThreshold
+            | Key::Verdict
+            | Key::EvidenceSource => return None,
         })
     }
 }
@@ -833,6 +844,13 @@ impl Ingest {
             push_sym(self, Key::Tier, d.tier.as_str());
             push_sym(self, Key::HookEventName, d.hook_event_name.as_str());
             push_sym(self, Key::ToolName, d.tool_name.as_str());
+            let ev_ = d.evidence.get();
+            push_sym(self, Key::Verdict, ev_.and_then(|e| e.verdict.as_str()));
+            push_sym(
+                self,
+                Key::EvidenceSource,
+                ev_.and_then(|e| e.source.as_str()),
+            );
             let mut push = |me: &mut Ingest, key: Key, val: Option<Val>| {
                 if let Some(val) = val {
                     me.store.mark_fields.push(MarkField { key, val });
@@ -844,12 +862,21 @@ impl Ingest {
             push(self, Key::UpstreamStatus, d.upstream_status.0.map(Val::Int));
             push(self, Key::ChunkIndex, d.chunk_index.0.map(Val::Int));
             push(self, Key::FallbackUsed, d.fallback_used.0.map(Val::Bool));
-            let ev_ = d.evidence.get();
             push(self, Key::Score, ev_.and_then(|e| e.score.0).map(Val::Num));
             push(
                 self,
                 Key::Threshold,
                 ev_.and_then(|e| e.threshold.0).map(Val::Num),
+            );
+            push(
+                self,
+                Key::CapableScore,
+                ev_.and_then(|e| e.capable_score.0).map(Val::Num),
+            );
+            push(
+                self,
+                Key::CapableThreshold,
+                ev_.and_then(|e| e.capable_threshold.0).map(Val::Num),
             );
         }
         let meas_at = self.store.meas.len();
