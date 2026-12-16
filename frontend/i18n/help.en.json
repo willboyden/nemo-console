@@ -1176,5 +1176,91 @@
         "tab": "status"
       }
     ]
+  },
+  "decision": {
+    "lead": "Nemotron 3.5 Decision is an 8B model from NVIDIA that writes no text. You give it a state (text or JSON) and one or more questions, and it returns a probability for every option in one read. Use it for small, frequent decisions inside a larger system: routing, review, triage, ranking. Every call goes through a recording gateway, so this page can show what was asked and how sure the answers were.",
+    "steps": [
+      {
+        "title": "Link the launcher",
+        "body": "The console starts and stops the model with `decision-local`, which is `inference/vllm-nemotron-decision/decision.sh`. Link it onto the console's PATH once.",
+        "cmd": "ln -s <lab>/inference/vllm-nemotron-decision/decision.sh ~/.local/bin/decision-local",
+        "tab": "status"
+      },
+      {
+        "title": "Start the model",
+        "body": "The start action refuses when the card has too little free memory and never stops another engine. It runs in the background; Show the last start has its output.",
+        "tab": "actions"
+      },
+      {
+        "title": "Send a first decision",
+        "body": "The Decide tab builds a request: a state and some questions. A yes/no question needs one sentence; a choice needs options; a score needs levels, the lowest first. Running it needs the admin role.",
+        "tab": "decide"
+      },
+      {
+        "title": "Compare the two layouts",
+        "body": "Accuracy reads the state again with each question. Throughput reads it once for all of them, which saves work on a long state and can change answers. Compare both layouts sends your request both ways and marks the differences.",
+        "tab": "decide"
+      },
+      {
+        "title": "Label your callers",
+        "body": "A program calls the gateway at `/v1/systemone`. Send `X-Decision-Client` and `X-Decision-Purpose` (lower case, up to 40 characters), and the Traces tab can filter by them. A `traceparent` header joins the decision to your own trace.",
+        "tab": "traces"
+      },
+      {
+        "title": "Choose a threshold",
+        "body": "The escalation explorer shows how many answers fall below a probability. To choose it well you also need to know how many of them are wrong: check that on labelled examples of your own.",
+        "tab": "traces"
+      },
+      {
+        "title": "Find a place for it",
+        "body": "Where to use it lists places with a question to start from, how to wire it and what to watch. Try it puts the example into the Decide tab.",
+        "tab": "uses"
+      }
+    ],
+    "faq": [
+      {
+        "q": "Is 90% a 90% chance of being right?",
+        "a": "No. It is how strongly the model prefers that option over the others. NVIDIA's model card says the confidence is not a calibrated probability of being correct. Test on labelled examples to learn what 90% is worth for your question."
+      },
+      {
+        "q": "What does the log keep?",
+        "a": "Time, client and purpose labels, sizes, durations, question ids and types, option names and their probabilities, and the trace id. It never keeps the state, the instructions or the option descriptions. Question ids and option names are recorded, so keep private text out of them.",
+        "tab": "traces"
+      },
+      {
+        "q": "Where are the traces?",
+        "a": "The gateway sends one trace per decision to the OpenTelemetry collector. Open a decision on the Traces tab and copy its TraceQL line into Tempo.",
+        "tab": "traces"
+      },
+      {
+        "q": "Why is there no chat playground?",
+        "a": "The model cannot chat: it only scores the options you give it. The Decide tab takes the playground's place.",
+        "tab": "decide"
+      },
+      {
+        "q": "The router does not list this model.",
+        "a": "That is expected. Its API is `/v1/systemone`, not chat completions, so a chat router has no alias for it. Programs call the gateway directly."
+      },
+      {
+        "q": "The two layouts disagree. Which one is right?",
+        "a": "Accuracy is the model's default, because each question is read together with the state. Where they disagree the question is often close or unclear: look at the probabilities and at the wording of the options before you choose a layout.",
+        "tab": "decide"
+      },
+      {
+        "q": "Why do low-confidence and error filters show so few rows?",
+        "a": "They are applied to the newest 500 decisions of the window. Choose a client, a purpose or a shorter window to look further into one kind of decision.",
+        "tab": "traces"
+      },
+      {
+        "q": "A chart starts in the middle of the window.",
+        "a": "The console reads a limited amount of the log at once. When the window holds more, a note says from which time on decisions are counted. The part before it was not read; it is not zero.",
+        "tab": "status"
+      },
+      {
+        "q": "Can it replace my guardrails or my sandbox?",
+        "a": "No. It gives advice that your program has to enforce, and it can be wrong or misled by the text it reads. Use it beside permissions, sandboxing and dedicated safety models.",
+        "tab": "uses"
+      }
+    ]
   }
 }

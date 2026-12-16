@@ -312,6 +312,15 @@ spare port against the real captures of one workstation (Relay 0.9.2: 7 ATOF fil
 | Overview sparklines and problems by severity | Implemented | verified live (problems card over 13 systems) | |
 | Audit summary route, Summary tab, log filters | Implemented | verified live (30 days of the workstation's audit table) | Admin only, in the handler too. |
 
+## Nemotron Decision (addendum 9.18)
+
+| Feature | Status | Verification | Notes |
+|---|---|---|---|
+| Status, start / stop / probe / log through `decision-local`, counters, read-only lane files | Implemented | verified live 2026-12-15 for status, counters and probe (a throwaway console on a spare port against the real engine); start, stop and log through the page: `tests/decision_adapter.rs` (fake launcher) only | ADR-0022. |
+| Decision log: volume, latency, confidence, what is asked, the newest decisions as traces | Implemented | verified live (10,155 recorded decisions: totals, charts, trace detail); bounds, hostile records, cut windows: `tests/decision_adapter.rs`, `tests/decision-model.test.mjs` | Metadata only. A window over 24 MiB of records is cut, and says so. |
+| Decide tab: build a request, see every option's probability, compare both attention layouts | Implemented | verified live (all ten suggested requests in both layouts, and the compare button in headless Chrome); audit row holds sizes only: `tests/decision_adapter.rs` | Admin only; nothing is stored. Confidence is not a calibrated chance of being right (model card). |
+| Escalation explorer, places to use it, the operator's own measurements | Implemented | verified live in headless Chrome; the Switchyard snippet follows the 0.4.0 documentation and is **unverified** (not run) | Suggestions, not measurements, except the card read from `results/evals.json`. |
+
 ## Not planned for v1
 
 Editing Relay `plugins.toml` / `config.toml`; multi-user or per-user audit identity beyond the key

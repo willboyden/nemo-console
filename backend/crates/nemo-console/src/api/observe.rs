@@ -488,3 +488,54 @@ pub async fn openshell_decisions(req: Req) -> Result<Response<Body>, ApiError> {
         "unknown sandbox",
     )
 }
+
+/// `GET /systems/decision/decision-log?window=&client=&purpose=&limit=` (addendum 9.18, Rust-only, PORTING.md D-45):
+/// the decisions the gateway recorded (metadata only), aggregated. Every other system answers 404.
+pub async fn decision_log(req: Req) -> Result<Response<Body>, ApiError> {
+    use crate::adapters::decision_log::{DEFAULT_WINDOW, MAX_ROWS, Query, SLUG_RE, WINDOWS};
+    let a = dep_adapter(&req)?;
+    dep_viewer(&req)?;
+    only(&a, SystemId::Decision)?;
+    let window = query_str(&req.query, "window").unwrap_or_else(|| DEFAULT_WINDOW.to_owned());
+    if !WINDOWS.iter().any(|(w, _, _)| *w == window) {
+        let names: Vec<&str> = WINDOWS.iter().map(|(w, _, _)| *w).collect();
+        return Err(ApiError::new(
+            422,
+            "invalid_request",
+            format!("window must be one of {}", list_repr(&names)),
+        ));
+    }
+    let slug = |name: &str| -> Result<Option<String>, ApiError> {
+        match query_str(&req.query, name).filter(|s| !s.is_empty()) {
+            None => Ok(None),
+            Some(s) if SLUG_RE.is_match(&s) => Ok(Some(s)),
+            Some(_) => Err(ApiError::new(
+                422,
+                "invalid_request",
+                format!("{name} must be a label such as my-agent (a-z, 0-9 and . _ -)"),
+            )),
+        }
+    };
+    let (client, purpose) = (slug("client")?, slug("purpose")?);
+    let mut v = V::new();
+    let max = i64::try_from(MAX_ROWS).unwrap_or(500);
+    let limit = query_int(&mut v, &req.query, "limit", 100, Some(1), Some(max));
+    let Some(limit) = limit.filter(|_| v.errors.is_empty()) else {
+        return Err(validation_error(&v.errors));
+    };
+    let q = Query {
+        window,
+        client,
+        purpose,
+        limit: usize::try_from(limit).unwrap_or(1),
+    };
+    wave4_answer(a.decision_log(q).await, "not found")
+}
+
+/// `GET /systems/decision/decision-evals` (addendum 9.18, D-45): what the operator measured on their own data.
+pub async fn decision_evals(req: Req) -> Result<Response<Body>, ApiError> {
+    let a = dep_adapter(&req)?;
+    dep_viewer(&req)?;
+    only(&a, SystemId::Decision)?;
+    wave4_answer(a.decision_evals().await, "not found")
+}

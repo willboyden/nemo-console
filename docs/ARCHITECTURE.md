@@ -1011,3 +1011,44 @@ gateway's memory, read only with the account's private gateway credential over R
   severity, outcome, count, time) with an outcome filter and a note when `retention.truncated`, loss counters
   (non-zero highlighted), memory meters (event slots and detail pool used of capacity; reserved bytes as a figure),
   fixed texts per `reason`, a refresh button, auto-refresh every 30 s while the tab is visible.
+
+**9.18 (2026-12-15): NVIDIA Nemotron Decision — a fourteenth system (ADR-0022).** Additive. A decision model writes no
+text: `POST /v1/systemone` takes a `state` and named `questions` (`choice`, `noul` = yes/no, `score`) and answers with a
+probability per option. System id `decision`, label `Nemotron Decision`, page `#/decision` (nav group `engines`, after
+Flare). The lab launcher `decision-local` (`inference/vllm-nemotron-decision/decision.sh`) starts and stops it; a
+recording gateway in front of the engine (`urls.decision`, default `http://127.0.0.1:8037`) writes one metadata-only
+JSON line per decision into `decision_records_dir` (default `~/.local/share/nemotron-decision/records`,
+`decisions-YYYYMMDD.jsonl`) and exports one OTLP trace per decision. Neither holds the state or the instructions.
+
+A **record** (every field checked again by the backend; anything malformed is dropped; `?` = may be absent):
+`{ts, trace_id, client, purpose, status, duration_ms, engine_ms, state_kind: "text"|"json", state_chars, layout:
+"default"|"state_sees_own_question"|"state_sees_no_questions"|"other", questions, input_tokens?, model?, min_p_top?,
+answers: [{id, type: "choice"|"noul"|"score"|"other", options, picked?, value?, p_top?, margin?, entropy?, confidence?,
+top: [[option, probability], ...at most 8]}]}`. The options of a `noul` are named `yes` and `no`. `value` = P(yes) for `noul`, the expected level for `score`.
+`client` / `purpose` are slugs the caller sent (`unlabelled` when it sent none).
+
+Routes (Rust-only, PORTING.md D-45; every other system answers 404):
+
+* `GET /systems/decision/decision-log?window=1h|24h|7d&client=&purpose=&limit=1..500` (viewer; defaults `24h`, no
+  filter, 100): `{window, from, to, bucket_s, total, errors, truncated, skipped, clients: [{name, count}], purposes:
+  [{name, count}], latency: {p50, p95, p99, max} | null, engine: {p50, p95, p99, max} | null, series: [{ts, count,
+  errors, p50_ms|null, p95_ms|null, answers, low}], confidence: {bins: 20, by_type: {choice: [20 counts], noul: [...],
+  score: [...]}}, questions: [{id, purpose, type, count, mean_p_top|null, low, picked: [{name, count}, ...at most 8]}, ...at
+  most 40], rows: [record, newest first], covered_from}`. `covered_from` is null unless `truncated`: then the time of the oldest decision read. `low` = answers whose top probability is under 0.7. Bin i of 20 holds
+  `i/20 <= p_top < (i+1)/20` (the last one includes 1). `clients` and `purposes` cover the whole window, unfiltered.
+  `series` holds every bucket of the window (60 s, 900 s, 7,200 s), empty ones with count 0. A missing record directory
+  is an empty answer, not an error.
+* `GET /systems/decision/decision-evals` (viewer): `{evals: [{id, title, date, n, layout, metrics: [{name, value, unit:
+  "ratio"|"ms"|"1"}], note}]}` from the lane's `results/evals.json`: what the operator measured on their own labelled
+  data. Empty when there is no file.
+* `POST /systems/decision/decide` (ADMIN, `X-Console: 1`): body `{state: string|object|array, questions: {id: {type,
+  instructions?, criteria?}}, layout?: "state_sees_own_question"|"state_sees_no_questions", purpose?: slug}` -> `{model,
+  answers, usage, trace_id, engine_ms, total_ms}`; `answers` is the engine's own object: `{id: {choice, probabilities:
+  {option: p}, confidence}}`, `{id: {noul, probabilities: {yes: p, no: p}, confidence}}`, `{id: {score, probabilities: {"0": p, ...},
+  confidence, legend: {"0": text, ...}}}`. 422 `invalid_request` (1 to 64 questions, ids of 1 to 80 characters, known types), 502
+  `decide_failed` with the engine's message, 503 `not_running`. Proxied, never stored, never audited beyond the route.
+
+Metric keys: `dec.up`, `dec.in_flight`, `dec.requests_total`, `dec.errors_total`, `dec.answers_total{type}`,
+`dec.input_tokens_total`, `dec.records_dropped_total`, `dec.card_free_mib{card}`. Actions: `up` (disruptive, background,
+param `card`), `down` (disruptive), `probe`, `log` (`lines`), `last_start` (safe). Config: the lane's compose file and
+gateway source, read-only. No chat playground (the model cannot chat): the page's own Decide tab takes its place.

@@ -25,7 +25,14 @@ const TABS = {
   ...Object.fromEntries(
     SEVEN_IDS.map((id) => [
       id,
-      ['status', ...(id === 'dcgm' ? ['fleet'] : []), ...(['aiperf', 'dcgm', 'evaluator', 'gym', 'modelopt', 'guardrails'].includes(id) ? ['history'] : []), 'config', 'playground', 'actions'],
+      [
+        'status',
+        ...(id === 'dcgm' ? ['fleet'] : id === 'decision' ? ['decide', 'traces', 'uses'] : []),
+        ...(['aiperf', 'dcgm', 'evaluator', 'gym', 'modelopt', 'guardrails'].includes(id) ? ['history'] : []),
+        'config',
+        'playground',
+        'actions',
+      ],
     ]),
   ),
 };
@@ -42,6 +49,7 @@ test('the tab table matches the tab ids the views define', () => {
   for (const [id, tabs] of Object.entries(CONSOLE_PAGES)) assert.deepEqual(ids(read(`js/views/${id}.js`)), tabs, id);
   // The generic view: Status, then History when the descriptor has runs, then Config / Playground when offered, then Actions.
   assert.deepEqual(ids(read('js/views/dcgm.js')), ['fleet'], 'the tab DCGM adds to the generic view');
+  assert.deepEqual(ids(read('js/views/decision.js')), ['decide', 'traces', 'uses'], 'the tabs Nemotron Decision adds to the generic view');
   const gen = read('js/components/generic-system.js');
   assert.deepEqual(ids(gen).sort(), ['actions', 'config', 'history', 'playground', 'status']);
   // The help tabs come from the page frame, after the view's own.

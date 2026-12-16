@@ -71,6 +71,9 @@ const STEADY = /\.(capacity|max_context_tokens|power_limit_w)$/;
 const COUNTER_RATE = {
   ...FLARE_RATES, // per target (addendum 9.16): a function of the labels
   'sy.requests_total': 0.4,
+  'dec.requests_total': 0.06,
+  'dec.input_tokens_total': 41,
+  'dec.records_dropped_total': 0,
   'sy.errors_total': 0.003,
   'dyn.requests_total': 0.2,
   'dcgm.pcie_replay_total': 0,

@@ -9,6 +9,7 @@
 //   Wave 4 (9.16): GET /systems/guardrails/rails, GET /systems/openshell/decisions?sandbox=&limit=, GET /audit/summary?window= and the /audit filters (since, until, actor, status, system); persisted openshell.sandbox events; Flare targets; /__dev/wave4?rails=ok|empty|problem|unsupported&decisions=ok|empty|many|fail|sparse&flare=default|mixed|none
 //   Relay trace explorer (9.12): MOCK_TRACES=ready|building|empty|disabled  MOCK_CAPTURE=full|gen_ai  MOCK_TRACES_STALE=1  (or /__dev/traces?index=&content=admin|off&capture=&truncated=1&stale=1)
 //   Relay runtime (9.17): gateway-resource series on the Relay metrics, the capture answer's `resources`, GET /systems/relay/diagnostics (admin only, 403 for a viewer): MOCK_RESOURCES=on|off|stale|polling_off  MOCK_DIAG=ok|clean|truncated|disabled|unreachable|unsupported_version|error  (or /__dev/traces?resources=&diag=)
+//   Nemotron Decision (9.18): GET /systems/decision/decision-log and decision-evals, POST /systems/decision/decide; /__dev/decision?log=ok|empty|truncated|hostile|error&state=up|down|loading|not_installed&evals=none|some
 // Dev helpers (not part of the contract): /__dev/scenario /__dev/touch /__dev/role /__dev/fail /__dev/vllm /__shot
 import http from 'node:http';
 import fs from 'node:fs';
@@ -37,6 +38,7 @@ import {
 } from './mock-seven.mjs';
 import { createTracesMock } from './mock-traces.mjs';
 import { RESOURCE_MODES, DIAG_MODES, resourcePoints } from './mock-runtime.mjs';
+import { LOG_MODES, STATE_MODES, EVAL_MODES, decisionLog, decisionEvals, decide } from './mock-decision.mjs';
 import { RAILS_MODES, DECISION_MODES, FLARE_MODES, railsAnswer, openshellEvents, presentSandboxNames, decisionsAnswer, auditSeeds, auditSummary, filterAudit, SUMMARY_WINDOWS } from './mock-wave4.mjs';
 import { parseSeriesQuery, buildSeries } from './mock-series.mjs';
 import { runSeeds, extraDdRuns } from './mock-runs.mjs';
@@ -79,6 +81,7 @@ const state = {
   failNext: null,
   seven: { dcgmFixed: false, guardPlayground: true, dcgmGpus: 2 }, // dev toggles for the 9.8 systems (/__dev/seven)
   wave2: { fleet: 'ok' }, // /__dev/wave2?fleet=ok|prom_down|empty|unsupported: what GET /systems/dcgm/fleet answers (addendum 9.14)
+  decision: { log: 'ok', evals: 'none' }, // /__dev/decision?log=&evals=&state= (addendum 9.18); the lane's state is state.seven.decisionState
   wave4: { rails: 'ok', decisions: 'ok' }, // /__dev/wave4?rails=&decisions=&flare=: what the wave-4 routes answer (addendum 9.16); flare is state.seven.flareMode
   settings: {
     version: '0.1.0-mock',
@@ -1248,6 +1251,20 @@ async function api(req, res, url) {
       if (!presentSandboxNames().includes(sandbox)) return err(res, 404, 'not_found', 'unknown sandbox');
       return json(res, 200, decisionsAnswer(sandbox, limit, now(), state.wave4.decisions));
     }
+    if (/^\/(decision-log|decision-evals|decide)$/.test(sub)) {
+      // Nemotron Decision (addendum 9.18): two viewer GETs and the admin POST (an unsafe method: the role was checked above); any other system 404
+      if (id !== 'decision') return err(res, 404, 'not_found', 'no such endpoint for this system');
+      if (sub === '/decide' && M === 'POST') {
+        await wait(120);
+        const r = decide(body, state.seven.decisionState || 'up');
+        audit(id, 'POST', 'decide', { questions: Object.keys(body.questions || {}).length }, r.status);
+        return json(res, r.status, r.body);
+      }
+      if (M !== 'GET' || sub === '/decide') return err(res, 404, 'not_found', `${M} ${p}`);
+      if (sub === '/decision-evals') return json(res, 200, decisionEvals(state.decision.evals));
+      const r = decisionLog(url.searchParams, now(), state.decision.log);
+      return json(res, r.status, r.body);
+    }
     if (sub === '/fleet' && M === 'GET') {
       // GET /systems/dcgm/fleet (addendum 9.14): any other system 404s; an unknown metric or window is 422 invalid_request
       if (id !== 'dcgm' || state.wave2.fleet === 'unsupported') return err(res, 404, 'not_found', 'no such endpoint for this system');
@@ -1465,6 +1482,12 @@ function dev(req, res, url) {
   if (p === '/__dev/wave2') {
     if (['ok', 'prom_down', 'empty', 'unsupported'].includes(q.get('fleet'))) state.wave2.fleet = q.get('fleet');
     return json(res, 200, state.wave2);
+  }
+  if (p === '/__dev/decision') {
+    if (LOG_MODES.includes(q.get('log'))) state.decision.log = q.get('log');
+    if (EVAL_MODES.includes(q.get('evals'))) state.decision.evals = q.get('evals');
+    if (STATE_MODES.includes(q.get('state'))) state.seven.decisionState = q.get('state');
+    return json(res, 200, { ...state.decision, state: state.seven.decisionState || 'up' });
   }
   if (p === '/__dev/wave4') {
     if (RAILS_MODES.includes(q.get('rails'))) state.wave4.rails = q.get('rails');

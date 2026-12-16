@@ -77,8 +77,8 @@
     },
     {
       "case": "global.openapi.admin",
-      "deviation": "D-34, D-36, D-38, D-40, D-42, D-43, D-44",
-      "why": "D-34, D-36, D-38, D-40, D-42 and D-44: the document lists the eleven Relay trace explorer routes, the series route, the DCGM fleet route, the three per-run visualisation routes, the three wave-4 routes (Guardrails rails, OpenShell decisions, the audit summary) and the Relay diagnostics route, which the Python reference does not have (each entry's content is checked by the Rust tests, so only the paths are pinned); D-43: the /audit entry gains a description and the four optional filter parameters (pinned exactly)",
+      "deviation": "D-34, D-36, D-38, D-40, D-42, D-43, D-44, D-45",
+      "why": "D-34, D-36, D-38, D-40, D-42, D-44 and D-45: the document lists the eleven Relay trace explorer routes, the series route, the DCGM fleet route, the three per-run visualisation routes, the three wave-4 routes (Guardrails rails, OpenShell decisions, the audit summary), the Relay diagnostics route and the three Nemotron Decision routes, which the Python reference does not have (each entry's content is checked by the Rust tests, so only the paths are pinned); D-43: the /audit entry gains a description and the four optional filter parameters (pinned exactly)",
       "diffs": [
         {
           "path": "body/paths/~1api~1v1~1audit/get/description",
@@ -115,6 +115,18 @@
         },
         {
           "path": "body/paths/~1api~1v1~1systems~1{system_id}~1capture",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decide",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decision-evals",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decision-log",
           "a": "(absent)"
         },
         {
@@ -189,8 +201,8 @@
     },
     {
       "case": "global.openapi.viewer",
-      "deviation": "D-34, D-36, D-38, D-40, D-42, D-43, D-44",
-      "why": "D-34, D-36, D-38, D-40, D-42 and D-44: the document lists the eleven Relay trace explorer routes, the series route, the DCGM fleet route, the three per-run visualisation routes, the three wave-4 routes (Guardrails rails, OpenShell decisions, the audit summary) and the Relay diagnostics route, which the Python reference does not have (each entry's content is checked by the Rust tests, so only the paths are pinned); D-43: the /audit entry gains a description and the four optional filter parameters (pinned exactly)",
+      "deviation": "D-34, D-36, D-38, D-40, D-42, D-43, D-44, D-45",
+      "why": "D-34, D-36, D-38, D-40, D-42, D-44 and D-45: the document lists the eleven Relay trace explorer routes, the series route, the DCGM fleet route, the three per-run visualisation routes, the three wave-4 routes (Guardrails rails, OpenShell decisions, the audit summary), the Relay diagnostics route and the three Nemotron Decision routes, which the Python reference does not have (each entry's content is checked by the Rust tests, so only the paths are pinned); D-43: the /audit entry gains a description and the four optional filter parameters (pinned exactly)",
       "diffs": [
         {
           "path": "body/paths/~1api~1v1~1audit/get/description",
@@ -227,6 +239,18 @@
         },
         {
           "path": "body/paths/~1api~1v1~1systems~1{system_id}~1capture",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decide",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decision-evals",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decision-log",
           "a": "(absent)"
         },
         {
@@ -301,8 +325,8 @@
     },
     {
       "case": "global.openapi.admin.after",
-      "deviation": "D-34, D-36, D-38, D-40, D-42, D-43, D-44",
-      "why": "D-34, D-36, D-38, D-40, D-42 and D-44: the document lists the eleven Relay trace explorer routes, the series route, the DCGM fleet route, the three per-run visualisation routes, the three wave-4 routes (Guardrails rails, OpenShell decisions, the audit summary) and the Relay diagnostics route, which the Python reference does not have (each entry's content is checked by the Rust tests, so only the paths are pinned); D-43: the /audit entry gains a description and the four optional filter parameters (pinned exactly)",
+      "deviation": "D-34, D-36, D-38, D-40, D-42, D-43, D-44, D-45",
+      "why": "D-34, D-36, D-38, D-40, D-42, D-44 and D-45: the document lists the eleven Relay trace explorer routes, the series route, the DCGM fleet route, the three per-run visualisation routes, the three wave-4 routes (Guardrails rails, OpenShell decisions, the audit summary), the Relay diagnostics route and the three Nemotron Decision routes, which the Python reference does not have (each entry's content is checked by the Rust tests, so only the paths are pinned); D-43: the /audit entry gains a description and the four optional filter parameters (pinned exactly)",
       "diffs": [
         {
           "path": "body/paths/~1api~1v1~1audit/get/description",
@@ -339,6 +363,18 @@
         },
         {
           "path": "body/paths/~1api~1v1~1systems~1{system_id}~1capture",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decide",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decision-evals",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decision-log",
           "a": "(absent)"
         },
         {
@@ -413,8 +449,8 @@
     },
     {
       "case": "global.openapi.viewer.after",
-      "deviation": "D-34, D-36, D-38, D-40, D-42, D-43, D-44",
-      "why": "D-34, D-36, D-38, D-40, D-42 and D-44: the document lists the eleven Relay trace explorer routes, the series route, the DCGM fleet route, the three per-run visualisation routes, the three wave-4 routes (Guardrails rails, OpenShell decisions, the audit summary) and the Relay diagnostics route, which the Python reference does not have (each entry's content is checked by the Rust tests, so only the paths are pinned); D-43: the /audit entry gains a description and the four optional filter parameters (pinned exactly)",
+      "deviation": "D-34, D-36, D-38, D-40, D-42, D-43, D-44, D-45",
+      "why": "D-34, D-36, D-38, D-40, D-42, D-44 and D-45: the document lists the eleven Relay trace explorer routes, the series route, the DCGM fleet route, the three per-run visualisation routes, the three wave-4 routes (Guardrails rails, OpenShell decisions, the audit summary), the Relay diagnostics route and the three Nemotron Decision routes, which the Python reference does not have (each entry's content is checked by the Rust tests, so only the paths are pinned); D-43: the /audit entry gains a description and the four optional filter parameters (pinned exactly)",
       "diffs": [
         {
           "path": "body/paths/~1api~1v1~1audit/get/description",
@@ -451,6 +487,18 @@
         },
         {
           "path": "body/paths/~1api~1v1~1systems~1{system_id}~1capture",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decide",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decision-evals",
+          "a": "(absent)"
+        },
+        {
+          "path": "body/paths/~1api~1v1~1systems~1{system_id}~1decision-log",
           "a": "(absent)"
         },
         {

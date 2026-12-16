@@ -39,6 +39,7 @@ pub static ALLOWED_BINARIES: LazyLock<HashSet<&'static str>> = LazyLock::new(|| 
         "modelopt-local",
         "gym-local",
         "flare-local",
+        "decision-local",
     ]
     .into_iter()
     .collect()
@@ -73,6 +74,9 @@ pub const GYM_SMOKE: f64 = 3600.0;
 pub const FLARE_BINARIES: [&str; 1] = ["flare-local"];
 /// `flare-local up` waits up to 30 minutes for a remote engine's /health (crate::adapters::flare::UP_TIMEOUT).
 pub const FLARE_UP: f64 = 1900.0;
+pub const DECISION_BINARIES: [&str; 1] = ["decision-local"];
+/// `decision-local up` waits up to 15 minutes for the engine's /health.
+pub const DECISION_UP: f64 = 1000.0;
 pub const STOP_GRACE: f64 = 5.0;
 pub const MAX_ARGS: usize = 64;
 pub const MAX_ARG_LEN: usize = 8192;
@@ -87,6 +91,7 @@ fn is_graceful(bin: &str) -> bool {
         || MODELOPT_BINARIES.contains(&bin)
         || GYM_BINARIES.contains(&bin)
         || FLARE_BINARIES.contains(&bin)
+        || DECISION_BINARIES.contains(&bin)
 }
 
 /// The cap for this argv: the long one only for a SkillEvaluator launcher's `tier3`, `data-designer-local create`,
@@ -115,6 +120,9 @@ pub fn max_timeout(argv: &[String]) -> f64 {
     }
     if FLARE_BINARIES.contains(&first) && second == Some("up") {
         return FLARE_UP;
+    }
+    if DECISION_BINARIES.contains(&first) && second == Some("up") {
+        return DECISION_UP;
     }
     MAX_TIMEOUT
 }

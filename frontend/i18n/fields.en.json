@@ -79,6 +79,11 @@
       "catalogs": ["guardrails_prompts"]
     },
     {
+      "system": "decision",
+      "file": "compose",
+      "catalogs": ["decision_compose", "compose"]
+    },
+    {
       "system": "flare",
       "file": "compose*",
       "catalogs": ["flare_compose", "compose"]
@@ -1017,6 +1022,57 @@
       "services.*.environment.*": {
         "what": "An environment variable for the service.",
         "change": "The service reads the new value when it is recreated."
+      }
+    },
+    "decision_compose": {
+      "services.decision-engine.command.#": {
+        "what": "One argument of the engine: the checkpoint's path, `--served-model-name`, `--max-model-len` (the longest read, in tokens), `--max-num-batched-tokens` (a read must fit in one step, so it is at least as large), `--gpu-memory-utilization` (the share of the card).",
+        "change": "The engine starts with the changed argument the next time decision.sh starts it."
+      },
+      "services.decision.environment.ENGINE": {
+        "what": "Where the recording gateway forwards decisions: the engine's name and port on the internal network.",
+        "change": "A wrong name makes every decision fail with 502."
+      },
+      "services.decision.environment.OTLP_HTTP": {
+        "what": "The OpenTelemetry collector that gets one trace per decision. Empty switches the export off.",
+        "change": "Traces go to the new collector; the decision log is written either way."
+      },
+      "services.decision.environment.RECORD_DIR": {
+        "what": "The directory inside the container where the gateway writes the decision log, one file a day.",
+        "change": "It must match the mounted volume, or the console finds no decisions."
+      },
+      "services.decision.environment.ALLOWED_HOSTS": {
+        "what": "The Host headers the gateway answers to. Any other Host is refused, which stops a web page from reaching it under another name.",
+        "change": "A caller whose address is not in the list gets 421."
+      },
+      "services.decision-engine.environment.VLLM_BATCH_INVARIANT": {
+        "what": "`1` keeps a score the same whatever else is in the batch (the model card's batch-invariant scoring).",
+        "change": "`1` can lower the throughput or raise the latency."
+      },
+      "services.*.tmpfs.#": {
+        "what": "A directory kept in memory inside the container."
+      },
+      "services.*.pids_limit": {
+        "what": "The most processes and threads the container may have.",
+        "change": "Too low a number stops the gateway from answering many callers at once."
+      },
+      "services.*.shm_size": {
+        "what": "Shared memory for the engine's worker processes."
+      },
+      "services.*.networks.*.aliases.#": {
+        "what": "An extra name other containers on that network reach this one by.",
+        "change": "Callers that use the old name stop reaching it."
+      },
+      "services.*.healthcheck.**": {
+        "what": "How Docker decides whether the container is healthy: the command, how often, and how many failures count."
+      },
+      "services.*.deploy.resources.reservations.devices.#.**": {
+        "what": "The GPU given to the engine: the driver, the card and what the container may use of it.",
+        "change": "The engine runs on another card, or finds none."
+      },
+      "networks.*.ipam.config.#.subnet": {
+        "what": "The address range of the network.",
+        "change": "It must not overlap another Docker network."
       }
     },
     "flare_compose": {

@@ -22,6 +22,9 @@ pub mod gym;
 pub mod modelopt;
 // after the port: NVIDIA Flare (ADR-0020)
 pub mod flare;
+// after the port: NVIDIA Nemotron Decision (addendum 9.18, ADR-0022) and its decision log
+pub mod decision;
+pub mod decision_log;
 // after the port: the Relay trace explorer (addendum 9.12); not a system, a part of the Relay adapter
 pub mod relay_traces;
 // after the port: Relay runtime resources and diagnostics (addendum 9.17); a part of the Relay adapter
@@ -37,7 +40,7 @@ use crate::config::Settings;
 use crate::domain::models::SystemId;
 
 /// Registry order (`SYSTEM_IDS`).
-pub const SYSTEM_IDS: [SystemId; 13] = SystemId::ALL;
+pub const SYSTEM_IDS: [SystemId; 14] = SystemId::ALL;
 
 /// The registry's build function type (tests may substitute one, like Python monkeypatching `_REGISTRY`).
 pub type BuildFn = fn(SystemId, &AdapterContext, &Settings) -> Result<AdapterRef, AdapterError>;
@@ -62,5 +65,6 @@ pub fn build_adapter(
         SystemId::Modelopt => modelopt::build(ctx, cfg),
         SystemId::Gym => gym::build(ctx, cfg),
         SystemId::Flare => flare::build(ctx, cfg),
+        SystemId::Decision => decision::build(ctx, cfg),
     }
 }

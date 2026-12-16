@@ -100,6 +100,9 @@ pub enum H {
     Rails,
     Decisions,
     RelayDiagnostics,
+    DecisionLog,
+    DecisionEvals,
+    Decide,
     Events,
     EventsStream,
     RunRecords,
@@ -223,6 +226,22 @@ pub static ROUTES: &[RouteDef] = &[
         false,
         RelayDiagnostics
     ),
+    // Nemotron Decision (addendum 9.18; added after the port, PORTING.md D-45); other systems answer 404
+    r!(
+        GET,
+        "/systems/{system_id}/decision-log",
+        Viewer,
+        false,
+        DecisionLog
+    ),
+    r!(
+        GET,
+        "/systems/{system_id}/decision-evals",
+        Viewer,
+        false,
+        DecisionEvals
+    ),
+    r!(POST, "/systems/{system_id}/decide", Admin, true, Decide),
     r!(GET, "/systems/{system_id}/events", Viewer, false, Events),
     r!(
         GET,
@@ -1169,6 +1188,9 @@ async fn run_handler(h: H, req: Req) -> Result<Response<Body>, ApiError> {
         H::Rails => observe::guardrails_rails(req).await,
         H::Decisions => observe::openshell_decisions(req).await,
         H::RelayDiagnostics => observe::relay_diagnostics(req).await,
+        H::DecisionLog => observe::decision_log(req).await,
+        H::DecisionEvals => observe::decision_evals(req).await,
+        H::Decide => act::decide(req).await,
         H::Events => observe::events(req).await,
         H::EventsStream => observe::events_stream(req).await,
         H::RunRecords => observe::run_records(req).await,

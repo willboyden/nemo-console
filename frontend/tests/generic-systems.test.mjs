@@ -31,11 +31,11 @@ after(() => {
 const get = (p) => fetch(`${base}/api/v1${p}`);
 const post = (p, body) => fetch(`${base}/api/v1${p}`, { method: 'POST', headers: H, body: JSON.stringify(body) });
 const dev = (u) => fetch(`${base}${u}`, { headers: { 'X-Console': '1' } });
-const PREFIX = { openshell: 'os.', dcgm: 'dcgm.', aiperf: 'ap.', guardrails: 'gr.', evaluator: 'ev.', modelopt: 'mo.', gym: 'gym.', flare: 'flare.' };
+const PREFIX = { openshell: 'os.', dcgm: 'dcgm.', aiperf: 'ap.', guardrails: 'gr.', evaluator: 'ev.', modelopt: 'mo.', gym: 'gym.', flare: 'flare.', decision: 'dec.' };
 
-test('thirteen system ids; every one has an i18n name, a route (except none missing) and an audit option', () => {
-  assert.equal(SYSTEM_IDS.length, 13);
-  assert.equal(new Set(SYSTEM_IDS).size, 13);
+test('fourteen system ids; every one has an i18n name, a route (except none missing) and an audit option', () => {
+  assert.equal(SYSTEM_IDS.length, 14);
+  assert.equal(new Set(SYSTEM_IDS).size, 14);
   for (const id of SYSTEM_IDS) {
     assert.ok(`sys.${id}` in en, id);
     assert.ok(
@@ -46,7 +46,7 @@ test('thirteen system ids; every one has an i18n name, a route (except none miss
   for (const id of SEVEN_IDS) assert.ok(SYSTEM_IDS.includes(id));
   assert.deepEqual(
     SIX_IDS,
-    SEVEN_IDS.filter((id) => id !== 'gym' && id !== 'flare'),
+    SEVEN_IDS.filter((id) => id !== 'gym' && id !== 'flare' && id !== 'decision'),
   );
   assert.deepEqual(
     FIVE_IDS,
@@ -150,6 +150,7 @@ test('metrics: documented prefixes only, labels (never in the key), the real key
     evaluator: ['ev.suites', 'ev.runs', 'ev.live_running', 'ev.runs_by_verdict', 'ev.score'],
     modelopt: ['mo.jobs', 'mo.jobs_by_verdict', 'mo.live_running', 'mo.output_bytes', 'mo.compression_ratio', 'mo.duration_s'],
     gym: ['gym.runs', 'gym.live_running', 'gym.runs_by_verdict', 'gym.mean_reward', 'gym.rollouts', 'gym.pass_at_1', 'gym.duration_s'],
+    decision: ['dec.up', 'dec.in_flight', 'dec.requests_total', 'dec.errors_total', 'dec.answers_total', 'dec.input_tokens_total', 'dec.records_dropped_total', 'dec.card_free_mib'],
     flare: [
       'flare.targets_serving',
       'flare.packages',
@@ -172,7 +173,7 @@ test('metrics: documented prefixes only, labels (never in the key), the real key
     for (const p of m.points) {
       assert.ok(p.key.startsWith(PREFIX[id]) && !/[{}=]/.test(p.key), `${id}: ${p.key}`);
       assert.equal(typeof p.value, 'number');
-      assert.ok(!/token|secret|password|api_key/i.test(JSON.stringify([p.key, p.labels])));
+      assert.ok(!/token(?!s_total)|secret|password|api_key/i.test(JSON.stringify([p.key, p.labels]))); // dec.input_tokens_total is a count
     }
     const h = await (await get(`/systems/${id}/metrics/history?key=${encodeURIComponent(m.points[0].key)}&window=15m`)).json();
     assert.ok(Array.isArray(h.points));
@@ -258,6 +259,7 @@ test('actions: the real ids, params and danger levels; non-safe need confirm', a
     evaluator: { run: 'disruptive', report: 'safe' },
     modelopt: { run: 'disruptive', report: 'safe' },
     gym: { smoke: 'disruptive', verify: 'safe', report: 'safe' },
+    decision: { up: 'disruptive', down: 'disruptive', probe: 'safe', log: 'safe', last_start: 'safe' },
     flare: { targets: 'safe', preflight: 'safe', up: 'disruptive', down: 'disruptive', probe: 'safe', log: 'safe', stage: 'disruptive', last_start: 'safe', prepare_help: 'safe' },
   };
   for (const [id, m] of Object.entries(want)) {

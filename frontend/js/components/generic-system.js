@@ -36,7 +36,10 @@ function axisFmt(unit) {
  */
 function statsAndCharts(scope, ctx, desc) {
   const hash = createHashState({ path: desc.system, tab: 'status', initial: ctx?.initial !== false });
-  let win = SERIES_WINDOWS.includes(hash.get('window')) ? hash.get('window') : '1h';
+  // A page may offer fewer windows, or open on another one (the Decision page, addendum 9.18: its log has no 15-minute view).
+  const windows = desc.windows ?? SERIES_WINDOWS,
+    firstWindow = desc.defaultWindow ?? '1h';
+  let win = windows.includes(hash.get('window')) ? hash.get('window') : firstWindow;
   let showMax = hash.get('max') === '1';
   const statsHost = h('div', { class: 'stats' }),
     allHost = h('div'),
@@ -57,11 +60,11 @@ function statsAndCharts(scope, ctx, desc) {
     },
   };
   const sel = select(
-    SERIES_WINDOWS.map((w) => ({ value: w, label: t(`window.${w}`) })),
+    windows.map((w) => ({ value: w, label: t(`window.${w}`) })),
     win,
     (v) => {
       win = v;
-      hash.set({ window: v === '1h' ? null : v });
+      hash.set({ window: v === firstWindow ? null : v });
       syncMaxToggle();
       load();
       for (const f of [...windowListeners]) f(v);
@@ -95,8 +98,8 @@ function statsAndCharts(scope, ctx, desc) {
         clear(tablesHost);
         cards.clear();
         drawnKeys = '';
-        trendsHead.hidden = true;
-        if (extrasEl) extrasEl.hidden = true;
+        trendsHead.hidden = !keepExtras;
+        if (extrasEl) extrasEl.hidden = !keepExtras;
         return;
       }
       clear(note);
@@ -156,9 +159,11 @@ function statsAndCharts(scope, ctx, desc) {
     h('h2', t('gen.trends')),
     h('div', { class: 'row gap wrap' }, sel, maxLabel, btn(t('common.refresh'), { size: 'sm', icon: 'restart', onClick: load })),
   );
-  trendsHead.hidden = true;
   const extrasEl = desc.extras ? desc.extras(scope, shared) : null;
-  if (extrasEl) extrasEl.hidden = true; // shown once the system reports metrics
+  // `extrasAlways`: the page's own cards do not need the live metrics (the decision log is read from files), so they show while the system is down too.
+  const keepExtras = !!(extrasEl && desc.extrasAlways);
+  trendsHead.hidden = !keepExtras;
+  if (extrasEl) extrasEl.hidden = !keepExtras; // else shown once the system reports metrics
   statsHost.append(skeleton(2));
   load();
   scope.every(10000, load);
@@ -230,7 +235,7 @@ function statusTab(scope, ctx, desc) {
     h('p', { class: 'hint' }, t(`intro.${desc.system}`)),
     card(t('gen.state'), compHost),
     statsAndCharts(scope, ctx, desc),
-    card(t('gen.events'), eventsPanel(scope, desc.system, { mode: 'generic' })),
+    desc.noEvents ? null : card(t('gen.events'), eventsPanel(scope, desc.system, { mode: 'generic' })),
   );
 }
 

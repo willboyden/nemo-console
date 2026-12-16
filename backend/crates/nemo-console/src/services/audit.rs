@@ -19,11 +19,14 @@ use crate::services::store::{Store, StoreError};
 static SYSTEM_IN_PATH: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\A/api/v1/systems/([a-z]+)/").expect("static regex"));
 /// Body keys replaced by a size marker: key -> unit.
-pub const CONTENT_KEYS: [(&str, &str); 4] = [
+pub const CONTENT_KEYS: [(&str, &str); 6] = [
     ("content", "chars"),
     ("messages", "messages"),
     ("system", "chars"),
     ("rendered", "chars"),
+    // a decision request (addendum 9.18): the text to judge and what is asked about it
+    ("state", "chars"),
+    ("questions", "questions"),
 ];
 
 /// Redact a JSON request body; replace bulk/private fields with a size marker.
@@ -38,6 +41,8 @@ pub fn summarize_body(doc: &Value) -> Value {
             let n = match v {
                 Value::String(s) => char_len(s),
                 Value::Array(a) => a.len(),
+                Value::Object(_) if k == "state" => char_len(&v.to_string()),
+                Value::Object(o) if k == "questions" => o.len(),
                 _ => 0,
             };
             out.insert(k.clone(), Value::String(format!("[{n} {unit}]")));

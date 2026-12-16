@@ -176,3 +176,39 @@ pub async fn playground_chat(req: Req) -> Result<Response<Body>, ApiError> {
     let _: Option<Value> = None;
     Ok(out)
 }
+
+/// `POST /systems/decision/decide` (addendum 9.18, admin; Rust-only, PORTING.md D-45): one decision, proxied to the
+/// recording gateway and never stored. The audit row holds sizes only (`services::audit::CONTENT_KEYS`).
+pub async fn decide(req: Req) -> Result<Response<Body>, ApiError> {
+    use crate::api::bodies::RawBody;
+    let a = dep_adapter(&req)?;
+    dep_admin(&req)?;
+    if a.id() != crate::domain::models::SystemId::Decision {
+        return Err(ApiError::new(
+            404,
+            "not_found",
+            "no such endpoint for this system",
+        ));
+    }
+    let body = match &req.body {
+        RawBody::Json(j) => j.to_value(),
+        _ => Value::Null,
+    };
+    let request = crate::adapters::decision::check_request(&body)
+        .map_err(|m| ApiError::new(422, "invalid_request", m))?;
+    match a.decide(request).await {
+        Ok(v) => Ok(json_response(200, &v)),
+        Err(AdapterError::NoSuchEndpoint) => Err(ApiError::new(
+            404,
+            "not_found",
+            "no such endpoint for this system",
+        )),
+        Err(AdapterError::FileNotFound(m)) => Err(ApiError::new(503, "not_running", m)),
+        Err(AdapterError::Failed { message, .. }) => Err(ApiError::new(
+            502,
+            "decide_failed",
+            char_prefix(&redact(&message), 600),
+        )),
+        Err(e) => Err(adapter_failure(&e)),
+    }
+}
