@@ -7,7 +7,7 @@
 use serde_json::{Value, json};
 
 /// Routes that exist only in the Rust backend: (method, path, auth, PORTING.md deviation).
-const RUST_ONLY: [(&str, &str, &str, &str); 20] = [
+const RUST_ONLY: [(&str, &str, &str, &str); 23] = [
     ("GET", "/api/v1/audit/summary", "admin", "D-42"),
     (
         "GET",
@@ -20,6 +20,24 @@ const RUST_ONLY: [(&str, &str, &str, &str); 20] = [
         "/api/v1/systems/{system_id}/capture",
         "viewer",
         "D-34",
+    ),
+    (
+        "POST",
+        "/api/v1/systems/{system_id}/decide",
+        "admin",
+        "D-45",
+    ),
+    (
+        "GET",
+        "/api/v1/systems/{system_id}/decision-evals",
+        "viewer",
+        "D-45",
+    ),
+    (
+        "GET",
+        "/api/v1/systems/{system_id}/decision-log",
+        "viewer",
+        "D-45",
     ),
     (
         "GET",

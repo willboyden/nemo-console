@@ -16,13 +16,14 @@ test('every managed system has exactly one sparkline metric, a unit and a way to
     assert.ok(['rate', 'value'].includes(s.how) && ['sum', 'mean'].includes(s.combine), id);
     assert.ok(['rate', 'int', 'ratio', 'num'].includes(s.unit), id);
   }
-  // the systems whose adapters report a `*.up`-style key (guardrails.rs gr.up, openshell.rs os.gateway_up, relay.rs relay.gateway_up, dynamo.rs dyn.up)
+  // the systems whose adapters report a `*.up`-style key (guardrails.rs gr.up, openshell.rs os.gateway_up, relay.rs relay.gateway_up, dynamo.rs dyn.up, decision.rs dec.up)
   assert.deepEqual(
     Object.entries(SPARKS)
       .filter(([, s]) => s.up)
       .map(([id, s]) => [id, s.up])
       .sort(),
     [
+      ['decision', 'dec.up'],
       ['dynamo', 'dyn.up'],
       ['guardrails', 'gr.up'],
       ['openshell', 'os.gateway_up'],

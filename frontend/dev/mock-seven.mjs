@@ -4,8 +4,9 @@
 // the real adapters are being written separately (metric keys beyond the documented ap.* / ev.score are guesses).
 import { dcgmWave2Points, hostPoints } from './mock-wave2.mjs';
 import { flareComponents, flareCounterPoints, flareServing, FLARE_TARGETS, FLARE_PACKAGES, phaseCountsAt, presentSandboxNames } from './mock-wave4.mjs';
+import { decisionStatus, decisionPoints, DECISION_SPECS, DECISION_FILES, DECISION_ACTIONS, DECISION_ACTION_OUT } from './mock-decision.mjs';
 
-export const SEVEN = ['openshell', 'dcgm', 'aiperf', 'guardrails', 'evaluator', 'modelopt', 'gym', 'flare'];
+export const SEVEN = ['openshell', 'dcgm', 'aiperf', 'guardrails', 'evaluator', 'modelopt', 'gym', 'flare', 'decision'];
 // skillevaluator is not new in 9.8; it is mocked here only so the twelve-system overview is complete in dev.
 export const MOCKED = [...SEVEN, 'skillevaluator'];
 export const SEVEN_LABEL = {
@@ -18,6 +19,7 @@ export const SEVEN_LABEL = {
   modelopt: 'NVIDIA Model Optimizer',
   gym: 'NeMo Gym',
   flare: 'NVIDIA Flare',
+  decision: 'Nemotron Decision',
 };
 
 // ------------------------------------------------------------------ status (one example per severity across the set)
@@ -145,6 +147,7 @@ export function sevenStatus(id, now, flags = {}) {
       ],
       checked_at,
     };
+  if (id === 'decision') return decisionStatus(checked_at, flags.decisionState);
   if (id === 'flare') {
     // The shape of the real adapter (flare-local status-json): one component per target, sm120 and sm121 (generic names; js/mock-wave4.mjs holds the states: /__dev/wave4?flare=default|mixed|none).
     const mode = flags.flareMode || 'default';
@@ -298,6 +301,7 @@ export function sevenMetrics(id, ts, wob, flags = {}) {
       P('mo.compression_ratio', 0.312, 'ratio'),
       P('mo.duration_s', 47 * 60, 's'),
     ];
+  if (id === 'decision') return decisionPoints(flags.decisionState ?? 'up', P, wob, ts);
   if (id === 'flare') {
     const mode = flags.flareMode || 'default';
     return [P('flare.targets_serving', flareServing(mode).length), ...FLARE_TARGETS.map(([target]) => P('flare.packages', FLARE_PACKAGES[target], '1', { target })), ...flareCounterPoints(mode, P)];
@@ -343,7 +347,7 @@ export function sevenHistory(key, ts, rnd) {
   if (/^flare\.(active_requests)/.test(key)) return Math.max(0, Math.round(2 + Math.sin(ts / 120) * 2));
   if (/^flare\.draft_acceptance/.test(key)) return 0.66 + Math.abs(Math.sin(ts / 300)) * 0.1;
   if (/^flare\.generated_total/.test(key)) return 150000 + (ts % 40000);
-  if (/^(os|ev|gr|se|gym|flare)\./.test(key)) return /uptime/.test(key) ? ts % 1e6 : 0;
+  if (/^(os|ev|gr|se|gym|flare|dec)\./.test(key)) return /uptime/.test(key) ? ts % 1e6 : 0;
   return undefined;
 }
 
@@ -552,6 +556,7 @@ const ed = (o) => ({ authoritative: true, validators: [], apply_effect: '', ...o
 const GR_VAL = ['guardrails-local validate (loads the candidate in a --network none container)'];
 const GR_EFFECT = 'Writes the file, restarts the guardrails server and checks that the config is served; rolled back if it is not.';
 export const SEVEN_SPECS = {
+  decision: DECISION_SPECS,
   gym: [], // no editable file: the Gym environment config belongs to the lab wrapper
   flare: [
     ['compose', 'docker-compose.yml', 'yaml', 'The local serving container: image, ports, mounts, the `flare run` command line.'],
@@ -742,6 +747,7 @@ package_cache = "/work/package-cache"
 cuda = "/usr/local/cuda"
 `;
 export const SEVEN_FILES = {
+  ...DECISION_FILES,
   'flare/compose': FLARE_COMPOSE,
   'flare/compose-tp1': FLARE_TP("'1'"),
   'flare/compose-tp2': FLARE_TP("'0', '1'"),
@@ -807,6 +813,7 @@ const PKG = P('package', 'Package', 'enum', {
 });
 const MODE = P('mode', 'Tensor-parallel size', 'enum', { choices: ['auto', 'tp1', 'tp2', 'tp4'], default: 'auto', help: 'Must match how the package was exported.' });
 export const SEVEN_ACTIONS = {
+  decision: DECISION_ACTIONS,
   flare: [
     {
       id: 'targets',
@@ -949,6 +956,7 @@ export const SEVEN_ACTIONS = {
 export function sevenRunAction(system, id, params, R) {
   const n = String(params.name || '').replace(/[^\w-]/g, '_');
   const out = {
+    ...DECISION_ACTION_OUT,
     'openshell/doctor': 'gateway: stopped (starts on demand)\nnetwork openshell-docker: internal\nCLI 0.9.4-mock vs gateway 0.9.3-mock: version skew\n[mock output]',
     'openshell/list_sandboxes': 'NAME                 PHASE     AGE\n(no sandboxes)',
     'openshell/gateway_logs': 'gateway listening on 127.0.0.1:8443\n[mock output]',

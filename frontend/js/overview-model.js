@@ -23,6 +23,7 @@ export const SPARKS = {
   modelopt: { key: 'mo.compression_ratio', how: 'value', combine: 'sum', unit: 'ratio' },
   gym: { key: 'gym.mean_reward', how: 'value', combine: 'sum', unit: 'num' },
   flare: { key: 'flare.generated_total', how: 'rate', combine: 'sum', unit: 'rate' },
+  decision: { key: 'dec.requests_total', how: 'rate', combine: 'sum', unit: 'rate', up: 'dec.up' },
 };
 export const SPARK_WINDOW = '1h';
 /** A tile is refreshed at most this often (ms): the sparkline is a trend, not a live number. */

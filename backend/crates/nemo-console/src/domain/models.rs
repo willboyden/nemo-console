@@ -24,11 +24,12 @@ pub enum SystemId {
     Modelopt,
     Gym,
     Flare,
+    Decision,
 }
 
 impl SystemId {
     /// Registry order: overview, /systems and /health list systems in exactly this order.
-    pub const ALL: [SystemId; 13] = [
+    pub const ALL: [SystemId; 14] = [
         SystemId::Switchyard,
         SystemId::Relay,
         SystemId::Dynamo,
@@ -42,6 +43,7 @@ impl SystemId {
         SystemId::Modelopt,
         SystemId::Gym,
         SystemId::Flare,
+        SystemId::Decision,
     ];
 
     #[must_use]
@@ -60,6 +62,7 @@ impl SystemId {
             SystemId::Modelopt => "modelopt",
             SystemId::Gym => "gym",
             SystemId::Flare => "flare",
+            SystemId::Decision => "decision",
         }
     }
 

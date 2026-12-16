@@ -113,7 +113,7 @@ pub const DEFAULT_DYNAMO_CONTAINERS: [(&str, &str); 4] = [
 ];
 pub const GUARDRAILS_COMPOSE_PROJECT: &str = "ai-lab-nemo-guardrails";
 pub const DCGM_COMPOSE_PROJECT: &str = "ai-lab-observability";
-pub const DEFAULT_LAYOUT: [(&str, &str); 15] = [
+pub const DEFAULT_LAYOUT: [(&str, &str); 16] = [
     ("switchyard", "inference/switchyard"),
     ("relay", "clients/nemo-relay"),
     ("dynamo", "inference/dynamo"),
@@ -129,6 +129,7 @@ pub const DEFAULT_LAYOUT: [(&str, &str); 15] = [
     ("modelopt", "clients/modelopt"),
     ("gym", "clients/nemo-gym"),
     ("flare", "inference/flare"),
+    ("decision", "inference/vllm-nemotron-decision"),
 ];
 
 #[allow(clippy::expect_used)]
@@ -1118,6 +1119,14 @@ impl Settings {
         put("modelopt_recipes", lay("modelopt").join("recipes.yaml"));
         put("gym_dir", lay("gym"));
         put("flare_dir", lay("flare"));
+        put("decision_dir", lay("decision"));
+        put(
+            "decision_records_dir",
+            home.join(".local")
+                .join("share")
+                .join("nemotron-decision")
+                .join("records"),
+        );
         put(
             "evaluator_key_file",
             home.join(".config")

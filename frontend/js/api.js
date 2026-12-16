@@ -109,6 +109,11 @@ export function createClient({ base = '/api/v1', getKey = () => null, onUnauthor
     rails: (o) => get(`${sys('guardrails')}/rails`, null, o),
     decisions: (sandbox, limit = 2000, o) => get(`${sys('openshell')}/decisions`, { sandbox, limit }, o),
     auditSummary: (window, o) => get('/audit/summary', { window }, o),
+    // Nemotron Decision (addendum 9.18). The decision log (metadata only) q = {window: 1h|24h|7d, client, purpose, limit 1..500}; what the operator measured on their own data; one decision through the
+    // recording gateway (admin, never stored): body {state, questions, layout?, purpose?}.
+    decisionLog: (q, o) => get(`${sys('decision')}/decision-log`, q, o),
+    decisionEvals: (o) => get(`${sys('decision')}/decision-evals`, null, o),
+    decide: (body, o) => post(`${sys('decision')}/decide`, body, o),
     events: (id, limit = 50) => get(`${sys(id)}/events`, { limit }),
     configList: (id) => get(`${sys(id)}/config`),
     config: (id, file) => get(`${sys(id)}/config/${enc(file)}`),

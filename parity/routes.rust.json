@@ -125,6 +125,27 @@
       "body": true
     },
     {
+      "method": "POST",
+      "path": "/api/v1/systems/{system_id}/decide",
+      "auth": "admin",
+      "body": true,
+      "rust_only": "D-45"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/systems/{system_id}/decision-evals",
+      "auth": "viewer",
+      "body": false,
+      "rust_only": "D-45"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/systems/{system_id}/decision-log",
+      "auth": "viewer",
+      "body": false,
+      "rust_only": "D-45"
+    },
+    {
       "method": "GET",
       "path": "/api/v1/systems/{system_id}/decisions",
       "auth": "viewer",

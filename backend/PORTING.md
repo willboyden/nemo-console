@@ -954,6 +954,13 @@ E2E at lock (`E2E_BACKEND=rust`): the overview, audit and settings pages render;
   answer is unchanged), and the whole-run sets `global:full`, `global:lifecycle` and `global:probe-broken` to exactly
   the four requests (`parity/run.mjs` now looks up a pin for a `global:<scenario>` case too, so any other extra request
   still fails). Tests: `tests/relay_runtime.rs`.
+- **D-45 Nemotron Decision (addendum 9.18, ADR-0022), a system added after the port.** The Python reference has no such
+  adapter: `stub:decision` in `parity/allow-diffs.txt`, one more key in the "unknown layout key" error
+  (`parity/startup.mjs`), one more entry in the shared aggregates. Three Rust-only routes (`"rust_only": "D-45"`):
+  `GET /systems/{id}/decision-log` (viewer), `GET /systems/{id}/decision-evals` (viewer), `POST /systems/{id}/decide`
+  (admin); every other system answers 404. `assets/openapi.json` gains their entries by hand, the four
+  `global.openapi.*` pins exactly those three paths. `services::audit::summarize_request` gives
+  that route an allowlist, so the audit row of a decision holds sizes and labels, never text. Tests: `tests/decision_adapter.rs`.
 - **Test-only (workstream B):** in the DCGM `post_apply` restart test the fake upstream answers 503 instead of refusing the
   connection.
 - **Moot since A-7 (the private copies are deleted):** workstream B's "alias expansion over 1,000,000 nodes raises

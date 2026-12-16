@@ -26,6 +26,46 @@ pub const CONTENT_KEYS: [(&str, &str); 4] = [
     ("rendered", "chars"),
 ];
 
+/// The audit row's view of a request body. A decision request (addendum 9.18) is text to be judged, so there it is an
+/// allowlist: sizes, the layout and the purpose label. A field the route does not know is only counted, by neither name
+/// nor value, because a refused request is audited too.
+#[must_use]
+pub fn summarize_request(path: &str, doc: &Value) -> Value {
+    if !(path.starts_with("/api/v1/systems/") && path.ends_with("/decide")) {
+        return summarize_body(doc);
+    }
+    let Value::Object(m) = doc else {
+        return Value::String("[non-object body]".to_owned());
+    };
+    let mut out = Map::new();
+    let mut unknown = 0usize;
+    for (k, v) in m {
+        let shown = match (k.as_str(), v) {
+            ("state", Value::String(s)) => format!("[{} chars]", char_len(s)),
+            ("state", _) => format!("[{} chars of json]", char_len(&v.to_string())),
+            ("questions", Value::Object(q)) => format!("[{} questions]", q.len()),
+            ("layout", Value::String(s))
+                if crate::adapters::decision::LAYOUTS.contains(&s.as_str()) =>
+            {
+                s.clone()
+            }
+            ("purpose", Value::String(s)) if crate::adapters::decision_log::SLUG_RE.is_match(s) => {
+                s.clone()
+            }
+            ("questions" | "layout" | "purpose", _) => "[invalid]".to_owned(),
+            _ => {
+                unknown += 1;
+                continue;
+            }
+        };
+        out.insert(k.clone(), Value::String(shown));
+    }
+    if unknown > 0 {
+        out.insert("unknown_fields".to_owned(), json!(unknown));
+    }
+    Value::Object(out)
+}
+
 /// Redact a JSON request body; replace bulk/private fields with a size marker.
 #[must_use]
 pub fn summarize_body(doc: &Value) -> Value {

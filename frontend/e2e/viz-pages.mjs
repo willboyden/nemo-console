@@ -726,7 +726,7 @@ async function visitOverview(ctx) {
     if (!(await until(ctx, expr, ms))) ctx.fail(what);
   };
   await open(ctx, '#/overview', 'overview › sparklines (mock)');
-  await need(`${q('.tile')} === 13`, 'the overview has a tile per system', 30000);
+  await need(`${q('.tile')} === 14`, 'the overview has a tile per system', 30000);
   await scrollTiles(ctx);
   await need(`${q('.tile .tile-spark svg.spark')} >= 11`, 'tiles with samples draw a one-hour sparkline (loaded as they come into view)', 40000);
   await need(
@@ -734,11 +734,11 @@ async function visitOverview(ctx) {
     'every sparkline carries its figures in an aria-label',
   );
   await need(
-    `${q('.tile .spark-strip svg.stripchart')} === 4 && [...document.querySelectorAll('.tile .spark-strip svg.stripchart')].every((s) => s.getAttribute('aria-label'))`,
-    'the four systems with an up metric (guardrails, openshell, relay, dynamo) draw an up / down strip',
+    `${q('.tile .spark-strip svg.stripchart')} === 5 && [...document.querySelectorAll('.tile .spark-strip svg.stripchart')].every((s) => s.getAttribute('aria-label'))`,
+    'the five systems with an up metric (guardrails, openshell, relay, dynamo, decision) draw an up / down strip',
   );
   await need(
-    `${q('.tile .spark-strip-text')} === 4 && [...document.querySelectorAll('.tile .spark-strip-text')].every((e) => /up .*% of the time/.test(e.textContent))`,
+    `${q('.tile .spark-strip-text')} === 5 && [...document.querySelectorAll('.tile .spark-strip-text')].every((e) => /up .*% of the time/.test(e.textContent))`,
     'each strip says its uptime in words',
   );
   await need(`[...document.querySelectorAll('.tile .spark-latest')].every((e) => e.textContent.trim().length > 0)`, 'every sparkline has its newest figure printed');
@@ -1013,6 +1013,128 @@ export async function visitRelayRuntime(ctx) {
   await reload();
 }
 
+// ------------------------------------------------------------------------------------------------------------------ Nemotron Decision (addendum 9.18)
+
+/** Status cards from the decision log, Decide (run, compare, problems, JSON view, viewer), Traces (filters and deep link, one decision, the escalation slider) and Where to use it, against the mock server. */
+async function visitDecision(ctx) {
+  const need = async (expr, what, ms) => {
+    if (!(await until(ctx, expr, ms))) ctx.fail(what);
+  };
+  const reload = async () => {
+    await ctx.evaluate('location.reload(); true');
+    await ctx.sleep(900);
+    await ctx.settle();
+  };
+  await dev(ctx, 'decision?log=ok&state=up&evals=none');
+  await open(ctx, '#/decision', 'decision › status (mock)');
+  await need(
+    `${q('.dec-viz .stats .stat')} === 4 && ${q('.dec-viz svg.srchart')} === 1 && ${q('.dec-viz .sc-chart svg')} === 1`,
+    'the status cards draw the counts and the decisions over time',
+    30000,
+  );
+  await need(`${q('.dec-viz svg.tschart')} === 1 && ${q('.dec-viz svg.hbchart .hb-bar')} === 8`, 'the latency lines and the engine share at four quantiles are drawn');
+  await need(
+    `${q('.dec-viz .dec-hist')} >= 10 && [...document.querySelectorAll('.dec-viz .dec-hist')].every((r) => r.getAttribute('aria-label'))`,
+    'the confidence histogram has a labelled bar per bin and type',
+  );
+  await need(
+    `${q('.dec-asked tbody tr')} >= 5 && [...document.querySelectorAll('.dec-asked .dec-mix')].every((s) => s.getAttribute('aria-label'))`,
+    'what is asked has a row per question with its mix in words',
+  );
+  await need(NO_JUNK('#main'), 'no figure on Status prints null, undefined or NaN');
+  await dev(ctx, 'decision?log=truncated&state=down');
+  await fresh(ctx, '#/decision', 'decision › truncated log, model down (mock)');
+  await need(
+    `/Only decisions since/.test(document.querySelector('.dec-viz .note.warn').textContent) && ${q('.dec-viz svg.srchart')} === 1`,
+    'a truncated log says from when on it was read, and the cards stay while the model is down',
+    30000,
+  );
+  await dev(ctx, 'decision?log=empty&state=up');
+  await fresh(ctx, '#/decision', 'decision › empty log (mock)');
+  await need(`/No decision was recorded/.test(document.querySelector('.dec-viz').textContent) && ${q('.dec-viz svg.srchart')} === 0`, 'an empty log says so and draws no chart', 30000);
+
+  // ---- where to use it -> decide
+  await dev(ctx, 'decision?log=ok&evals=some');
+  await fresh(ctx, '#/decision?tab=uses', 'decision › where to use it (mock)');
+  await need(`${q('.dec-use')} === 10 && ${q('.dec-evals tbody tr')} === 2`, 'ten suggestions and the operator results are shown', 30000);
+  await need(`[...document.querySelectorAll('.dec-use a.btn')].every((a) => /^#\\/[a-z]+$/.test(a.getAttribute('href')))`, 'the suggestions link only console pages');
+  await ctx.evaluate(`[...document.querySelectorAll('#use-triage button')].find((b) => /Try it/.test(b.textContent)).click(); true`);
+  await need(`document.querySelector('#tab-decide').getAttribute('aria-selected') === 'true' && ${q('.dec-question')} === 3`, 'Try it opens Decide with the example filled in');
+  await clickText(ctx, '.dec-decide button', 'Run');
+  await need(
+    `${q('.dec-results .dec-answer')} === 3 && /not a calibrated chance/.test(document.querySelector('.dec-results').textContent) && ${q('.dec-results .dec-trace-id code')} === 2`,
+    'Run shows an answer per question, the calibration note and the trace id',
+    15000,
+  );
+  await clickText(ctx, '.dec-decide button', 'Compare both layouts');
+  await need(
+    `${q('.dec-results .dec-compare')} === 3 && ${q('.dec-results .dec-side')} === 6 && [...document.querySelectorAll('.dec-compare .badge')].every((b) => /[=≈≠]/.test(b.textContent))`,
+    'the comparison marks every question',
+    15000,
+  );
+  await clickText(ctx, '.dec-decide .seg-control button', 'JSON');
+  const inJson = await ctx.evaluate(
+    `(() => { const r = document.querySelector('.dec-raw'); if (r) return true; const b = [...document.querySelectorAll('.dec-decide .card-head .seg-control button')].find((x) => x.textContent === 'JSON'); b.click(); return !!document.querySelector('.dec-raw'); })()`,
+  );
+  if (!inJson) ctx.fail('the JSON view does not open');
+  await ctx.evaluate(`(() => { const r = document.querySelector('.dec-raw'); r.value = '{'; r.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await need(`document.querySelector('.dec-raw').getAttribute('aria-invalid') === 'true' && ${q('.dec-problems li')} === 1`, 'broken JSON is named where it is typed and blocks the run');
+  await clickText(ctx, '.dec-decide button', 'Clear');
+  await clickText(ctx, '.dec-decide button', 'Run');
+  await need(`${q('.dec-problems li')} === 2 && ${q('.dec-results .dec-answer')} === 0`, 'an empty request lists what is missing and sends nothing');
+
+  // ---- traces
+  await fresh(ctx, '#/decision?tab=traces', 'decision › traces (mock)');
+  await need(`${q('.dec-list tbody tr')} === 20 && ${q('.dec-esc svg.dec-histchart')} === 1`, 'the newest decisions and the escalation explorer are shown', 30000);
+  await ctx.evaluate(`[...document.querySelectorAll('.dec-toggles input')][0].click(); true`);
+  await need(
+    `/low=1/.test(location.hash) && ${q('.dec-list tbody tr')} >= 1 && ${q('.dec-list tbody tr')} === ${q('.dec-list .badge.warn')}`,
+    'the low-confidence filter keeps only low rows and is in the URL',
+  );
+  await setSelect(ctx, '#dec-client', 'support-bot');
+  await need(
+    `/client=support-bot/.test(location.hash) && [...document.querySelectorAll('.dec-list tbody tr')].every((r) => /support-bot/.test(r.children[1].textContent))`,
+    'the client filter is in the URL and narrows the list',
+    15000,
+  );
+  await ctx.evaluate(`document.querySelector('.dec-list .linkish').click(); true`);
+  await need(
+    `/trace=[0-9a-f]{32}/.test(location.hash) && ${q('.dec-detail .dec-wf')} === 3 && /trace:id = /.test(document.querySelector('.dec-detail').textContent)`,
+    'a decision opens with its time, trace id and TraceQL line',
+  );
+  const before = await ctx.evaluate(`document.querySelector('.dec-esc-text').textContent`);
+  await ctx.evaluate(`(() => { const s = document.querySelector('#dec-floor'); s.value = '19'; s.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await need(`/floor=19/.test(location.hash) && document.querySelector('.dec-esc-text').textContent !== ${JSON.stringify(before)}`, 'the threshold slider changes the share and is in the URL');
+  const deep = await ctx.evaluate('location.hash');
+  await fresh(ctx, deep, 'decision › traces deep link (mock)');
+  await need(
+    `${q('.dec-detail .dec-answer')} >= 1 && document.querySelector('#dec-floor').value === '19' && document.querySelector('#dec-client').value === 'support-bot'`,
+    'a deep link restores the filters, the decision and the threshold',
+    30000,
+  );
+  await dev(ctx, 'decision?log=hostile');
+  await fresh(ctx, `#/decision?tab=traces&trace=${'a'.repeat(32)}`, 'decision › hostile names (mock)');
+  await need(
+    `${q('.dec-detail .dec-answer')} === 2 && ${q('#main img')} === 0 && ${q('#main script')} === 0 && /<img src=x/.test(document.querySelector('.dec-detail').textContent)`,
+    'markup in names is shown as text',
+    30000,
+  );
+  await need(NO_JUNK('#main'), 'missing fields print as a dash, not null, undefined or NaN');
+
+  // ---- a viewer may look, not run
+  await dev(ctx, 'decision?log=ok&evals=none');
+  await dev(ctx, 'role?set=viewer');
+  await reload();
+  await fresh(ctx, '#/decision?tab=decide', 'decision › decide (mock, viewer)');
+  await need(
+    `[...document.querySelectorAll('.dec-decide button')].filter((b) => /^(Run|Compare both layouts)$/.test(b.textContent)).every((b) => b.disabled) && /needs the admin role/.test(document.querySelector('.dec-decide').textContent)`,
+    'a viewer sees why the run buttons are off',
+    30000,
+  );
+  await dev(ctx, 'role?set=admin');
+  await reload();
+}
+
 /** Every check below fails with a message naming what was expected; nothing here throws. */
 export async function visitVizPages(ctx) {
   await checkRoute(ctx);
@@ -1025,6 +1147,7 @@ export async function visitVizPages(ctx) {
   await visitWave3(ctx);
   await visitWave4(ctx);
   await visitRelayRuntime(ctx);
+  await visitDecision(ctx);
 }
 
 /**

@@ -352,6 +352,25 @@ pub trait SystemAdapter: Send + Sync {
         Err(AdapterError::NoSuchEndpoint)
     }
 
+    // ── Nemotron Decision (addendum 9.18): other systems answer 404 ─────────────────────────────
+    /// `GET /systems/decision/decision-log`: the recorded decisions of a window, aggregated, and the newest rows.
+    async fn decision_log(
+        &self,
+        _query: crate::adapters::decision_log::Query,
+    ) -> Result<Value, AdapterError> {
+        Err(AdapterError::NoSuchEndpoint)
+    }
+    /// `GET /systems/decision/decision-evals`: the operator's own measurements of the model.
+    async fn decision_evals(&self) -> Result<Value, AdapterError> {
+        Err(AdapterError::NoSuchEndpoint)
+    }
+    /// `POST /systems/decision/decide` (admin): one request to the engine, proxied and never stored. `request` passed
+    /// [`crate::adapters::decision::check_request`]. `FileNotFound` -> 503 `not_running`, `Failed` -> 502
+    /// `decide_failed`.
+    async fn decide(&self, _request: Map<String, Value>) -> Result<Value, AdapterError> {
+        Err(AdapterError::NoSuchEndpoint)
+    }
+
     // ── standing background work (addendum 9.12) ────────────────────────────────────────────────
     /// Start the adapter's own standing background task, if it has one. Called once when the server starts and
     /// background tasks are on; never from a request.
